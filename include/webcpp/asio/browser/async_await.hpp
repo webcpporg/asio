@@ -21,7 +21,9 @@
 #include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)  // lint-world: retain the handler executor while pending
 #include WEBCPP_ASIO_BACKEND_HEADER(async_result.hpp)  // lint-world: completion token initiation
 #include WEBCPP_ASIO_BACKEND_HEADER(error.hpp)         // lint-world: Asio's cancellation error
+#include WEBCPP_ASIO_BACKEND_HEADER(execution.hpp)  // lint-world: tell a standard-model executor from a legacy one
 #include WEBCPP_ASIO_BACKEND_HEADER(executor_work_guard.hpp)  // lint-world: keep both contexts alive until completion
+#include WEBCPP_ASIO_BACKEND_HEADER(prefer.hpp)  // lint-world: track work on a standard-model executor
 #include WEBCPP_ASIO_BACKEND_HEADER(post.hpp)  // lint-world: completions only post to the event loop
 #include <boost/smart_ptr/allocate_unique.hpp>
 #include <cstdint>
@@ -33,9 +35,42 @@
 
 namespace webcpp::asio::browser {
 namespace detail {
+/**
+ The outstanding work a pending wait holds on the handler's associated executor: a standard-model
+ executor's own, `prefer(executor, outstanding_work.tracked)`, as Asio's composed operations hold
+ it, so that a strand over a type-erased executor, whose inner executor has no legacy work
+ functions, keeps its context alive; a legacy-model executor's `executor_work_guard`.
+*/
+template <class Executor,
+          bool Standard = ::webcpp::asio_backend::execution::is_executor<Executor>::value>
+struct completion_work {
+    /** The tracked executor. */
+    using type = decltype(::webcpp::asio_backend::prefer(
+        std::declval<const Executor&>(),
+        ::webcpp::asio_backend::execution::outstanding_work_t::tracked));
+
+    /** Starts the work on executor. */
+    static type make(const Executor& executor) {
+        return ::webcpp::asio_backend::prefer(
+            executor, ::webcpp::asio_backend::execution::outstanding_work_t::tracked);
+    }
+};
+
+/** A legacy-model executor's work: its guard. */
+template <class Executor>
+struct completion_work<Executor, false> {
+    /** The guard. */
+    using type = ::webcpp::asio_backend::executor_work_guard<Executor>;
+
+    /** Starts the work on executor. */
+    static type make(const Executor& executor) { return type(executor); }
+};
+
 /** One Promise wait, owned by its bridge until completion or shutdown. */
 template <class Handler, class Executor>
 class await_operation final : public registration {
+    using completion_executor = ::webcpp::asio_backend::associated_executor_t<Handler, Executor>;
+
 public:
     /** Allocates this operation with the handler's associated allocator. */
     using storage_allocator =
@@ -47,7 +82,8 @@ public:
         : bridge_(owner),
           work_(::webcpp::asio_backend::prefer(
               executor, ::webcpp::asio_backend::execution::outstanding_work_t::tracked)),
-          completion_work_(::webcpp::asio_backend::get_associated_executor(handler, executor)),
+          completion_work_(completion_work<completion_executor>::make(
+              ::webcpp::asio_backend::get_associated_executor(handler, executor))),
           handler_(std::move(handler)) {}
 
     /** Removes a registered wait, including when initiation throws. */
@@ -127,9 +163,7 @@ private:
     decltype(::webcpp::asio_backend::prefer(
         std::declval<Executor>(),
         ::webcpp::asio_backend::execution::outstanding_work_t::tracked)) work_;
-    ::webcpp::asio_backend::executor_work_guard<
-        ::webcpp::asio_backend::associated_executor_t<Handler, Executor>>
-        completion_work_;
+    typename completion_work<completion_executor>::type completion_work_;
     Handler handler_;
     std::uint64_t id_ = 0;
 };
