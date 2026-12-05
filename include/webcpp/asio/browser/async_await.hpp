@@ -167,7 +167,7 @@ private:
     std::decay_t<decltype(::webcpp::asio_backend::prefer(
         std::declval<Executor>(), ::webcpp::asio_backend::execution::outstanding_work_t::tracked))>
         work_;
-    typename completion_work<completion_executor>::type completion_work_;
+    completion_work<completion_executor>::type completion_work_;
     Handler handler_;
     std::uint64_t id_ = 0;
 };

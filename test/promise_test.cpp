@@ -11,6 +11,7 @@
 #include <webcpp/asio/bind_executor.hpp>
 #include <webcpp/asio/browser/async_await.hpp>
 #include <webcpp/asio/cancellation_signal.hpp>
+#include <webcpp/asio/defer.hpp>
 #include <webcpp/asio/deferred.hpp>
 #include <webcpp/asio/execution/outstanding_work.hpp>
 #include <webcpp/asio/io_context.hpp>
@@ -272,7 +273,7 @@ void standard_executors_keep_work() {
     int called = 0;
     // An executor that already tracks work, a temporary of the call: the wait keeps its own copy.
     async_await(webcpp::asio::prefer(source.get_executor(),
-                                     webcpp::asio::execution::outstanding_work.tracked),
+                                     webcpp::asio::execution::outstanding_work_t::tracked),
                 val(0), [&](boost::system::error_code ec, const val& value) {
                     BOOST_TEST(!ec);
                     BOOST_TEST_EQ(value.as<int>(), 0);
@@ -366,6 +367,16 @@ void legacy_associated_executor_keeps_work() {
     source.run();      // lint-run: settle the operation and queue its completion
     completion.run();  // lint-run: deliver without restarting the associated context
     BOOST_TEST_EQ(called, 1);
+    BOOST_TEST_EQ(started, finished);
+
+    // The executor is a whole legacy executor: post and defer reach its context too.
+    int ran = 0;
+    legacy_executor const executor(completion, started, finished);
+    webcpp::asio::post(executor, [&] { ++ran; });
+    webcpp::asio::defer(executor, [&] { ++ran; });
+    completion.restart();
+    completion.run();  // lint-run: run the posted and the deferred function
+    BOOST_TEST_EQ(ran, 2);
     BOOST_TEST_EQ(started, finished);
 }
 
