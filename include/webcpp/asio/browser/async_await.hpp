@@ -44,10 +44,13 @@ namespace detail {
 template <class Executor,
           bool Standard = ::webcpp::asio_backend::execution::is_executor<Executor>::value>
 struct completion_work {
-    /** The tracked executor. */
-    using type = decltype(::webcpp::asio_backend::prefer(
+    /**
+     The tracked executor, by value: `prefer` gives the executor itself, a reference, when it
+     already tracks work.
+    */
+    using type = std::decay_t<decltype(::webcpp::asio_backend::prefer(
         std::declval<const Executor&>(),
-        ::webcpp::asio_backend::execution::outstanding_work_t::tracked));
+        ::webcpp::asio_backend::execution::outstanding_work_t::tracked))>;
 
     /** Starts the work on executor. */
     static type make(const Executor& executor) {
@@ -160,9 +163,10 @@ private:
     }
 
     bridge& bridge_;
-    decltype(::webcpp::asio_backend::prefer(
-        std::declval<Executor>(),
-        ::webcpp::asio_backend::execution::outstanding_work_t::tracked)) work_;
+    // By value: `prefer` gives an executor that already tracks work itself, a reference.
+    std::decay_t<decltype(::webcpp::asio_backend::prefer(
+        std::declval<Executor>(), ::webcpp::asio_backend::execution::outstanding_work_t::tracked))>
+        work_;
     typename completion_work<completion_executor>::type completion_work_;
     Handler handler_;
     std::uint64_t id_ = 0;

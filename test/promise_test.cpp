@@ -12,8 +12,10 @@
 #include <webcpp/asio/browser/async_await.hpp>
 #include <webcpp/asio/cancellation_signal.hpp>
 #include <webcpp/asio/deferred.hpp>
+#include <webcpp/asio/execution/outstanding_work.hpp>
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/post.hpp>
+#include <webcpp/asio/prefer.hpp>
 #include <webcpp/asio/steady_timer.hpp>
 #include <webcpp/asio/strand.hpp>
 #include <webcpp/test/browser_values.hpp>
@@ -268,6 +270,14 @@ void standard_executors_keep_work() {
     const auto completion_strand =
         webcpp::asio::make_strand(webcpp::asio::any_io_executor(completion.get_executor()));
     int called = 0;
+    // An executor that already tracks work, a temporary of the call: the wait keeps its own copy.
+    async_await(webcpp::asio::prefer(source.get_executor(),
+                                     webcpp::asio::execution::outstanding_work.tracked),
+                val(0), [&](boost::system::error_code ec, const val& value) {
+                    BOOST_TEST(!ec);
+                    BOOST_TEST_EQ(value.as<int>(), 0);
+                    ++called;
+                });
     async_await(erased, val(1), [&](boost::system::error_code ec, const val& value) {
         BOOST_TEST(!ec);
         BOOST_TEST_EQ(value.as<int>(), 1);
@@ -291,7 +301,7 @@ void standard_executors_keep_work() {
     BOOST_TEST(!completion.stopped());
     source.run();      // lint-run: settle the operations and queue the strand's completion
     completion.run();  // lint-run: deliver without restarting the associated context
-    BOOST_TEST_EQ(called, 3);
+    BOOST_TEST_EQ(called, 4);
     BOOST_TEST(completion.stopped());
 }
 
