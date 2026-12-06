@@ -8,11 +8,14 @@
 // another of the module's entry stacks is suspended or running below it (doc: #asio-run-callers):
 // the module's entry stacks share one C stack in linear memory, which neither JSPI nor Asyncify
 // switches, so the export's suspension would let the stack below resume or go on first and
-// unwind over the export's frames. The export is called from a setTimeout while main waits in a
-// run that wakes every millisecond (through ccall with {async: true} under Asyncify), and, under
-// JSPI, synchronously from JavaScript a handler of main's run calls. Each refused call asserts
-// (the program's assertion handler counts it) and returns 0 having run nothing, and the export's
-// own frame is intact after it.
+// unwind over the export's frames. The export is called (through ccall with {async: true} under
+// Asyncify):
+// - from a setTimeout while main waits in a run that wakes every millisecond;
+// - synchronously from JavaScript a handler of main's run calls;
+// - under JSPI, from a setTimeout while main is suspended in an import the program lists for
+//   suspension itself (-sJSPI_IMPORTS), which Emscripten makes suspending as it makes its own.
+// Each refused call asserts (the program's assertion handler counts it) and returns 0 having run
+// nothing, and the export's own frame is intact after it.
 
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/post.hpp>
@@ -21,6 +24,7 @@
 #include <webcpp/test/exit_status.hpp>
 
 #include <emscripten/em_asm.h>
+#include <emscripten/em_js.h>
 #include <emscripten/em_macros.h>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/error_code.hpp>
@@ -93,6 +97,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE void test_listed_run() {
     ++seen.calls;
 }
 
+// An import the program lists for suspension (-sJSPI_IMPORTS under JSPI): its promise settles once
+// the listed export, called from a setTimeout meanwhile, has returned and settled.
+// clang-format off
+EM_JS(void, test_wait_listed, (), {
+    return new Promise(function(resolve) {
+        setTimeout(function() {
+            Promise.resolve(Module['_test_listed_run']()).then(function() { resolve(); });
+        }, 0);
+    });
+});
+// clang-format on
+
 namespace {
 
 /** Whether the program suspends through JSPI (Asyncify's runtime has its states). */
@@ -147,19 +163,37 @@ void the_listed_export_from_an_event_is_refused(bool under_jspi) {
     BOOST_TEST_EQ(seen.failed - before, asserted);
 }
 
-// Under JSPI the listed export is promising: called synchronously from JavaScript that a handler
-// of main's run calls, it would return its promise to that JavaScript at its suspension, and the
-// handler would go on and unwind over its frames.
-void the_listed_export_called_synchronously_is_refused() {
+// Called synchronously from JavaScript that a handler of main's run calls, the listed export would,
+// under JSPI, return its promise to that JavaScript at its suspension, and the handler would go on
+// and unwind over its frames; under Asyncify its unwind would go through that JavaScript into main.
+void the_listed_export_called_synchronously_is_refused(bool under_jspi) {
     webcpp::asio::io_context io;
     std::size_t const before = seen.failed;
-    webcpp::asio::post(io, [] {
+    webcpp::asio::post(io, [under_jspi] {
         // clang-format off
-        EM_ASM({ Module['_test_listed_run'](); });
+        EM_ASM({
+            if ($0) {
+                Module['_test_listed_run']();
+            } else {
+                Module['ccall']('test_listed_run', null, [], [], {async: true});
+            }
+        }, under_jspi ? 1 : 0);
         // clang-format on
     });
     io.run();  // lint-run: main's event loop, whose handler calls the export
     BOOST_TEST_EQ(seen.calls, 2U);
+    BOOST_TEST_EQ(seen.result, 0U);
+    BOOST_TEST_EQ(seen.fired, 0);
+    BOOST_TEST(seen.frame_intact);
+    BOOST_TEST_EQ(seen.failed - before, asserted);
+}
+
+// Under JSPI, main suspended in an import the program lists itself: the listed export, called
+// from a setTimeout meanwhile, is refused as while main waits in its run.
+void the_listed_export_while_main_waits_in_a_listed_import_is_refused() {
+    std::size_t const before = seen.failed;
+    test_wait_listed();
+    BOOST_TEST_EQ(seen.calls, 3U);
     BOOST_TEST_EQ(seen.result, 0U);
     BOOST_TEST_EQ(seen.fired, 0);
     BOOST_TEST(seen.frame_intact);
@@ -171,8 +205,9 @@ void the_listed_export_called_synchronously_is_refused() {
 int main() {
     bool const under_jspi = jspi();
     the_listed_export_from_an_event_is_refused(under_jspi);
+    the_listed_export_called_synchronously_is_refused(under_jspi);
     if (under_jspi) {
-        the_listed_export_called_synchronously_is_refused();
+        the_listed_export_while_main_waits_in_a_listed_import_is_refused();
     }
     return webcpp::test::exit_status(boost::report_errors());
 }
