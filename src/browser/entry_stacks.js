@@ -38,10 +38,11 @@
 // through one. They are known by their names where the exports keep them, and else (a release
 // build, which minifies the names) through Emscripten's table of them, dynCalls, which holds their
 // final functions (wasmExports'), the exports as WebAssembly gave them being kept from
-// Asyncify.instrumentWasmExports, wrapped here. A dynCall_* export that other JavaScript calls
-// above the outermost call, embind's or a program's, is therefore not seen. The imports themselves
-// cannot tell, since an optimized build without assertions never passes them to
-// Asyncify.instrumentWasmImports and minifies their names.
+// Asyncify.instrumentWasmExports, wrapped here, for every module it instruments: the program's
+// and each side module's (-sMAIN_MODULE), which the dynamic linker instruments after it. A
+// dynCall_* export that other JavaScript calls above the outermost call, embind's or a program's,
+// is therefore not seen. The imports themselves cannot tell, since an optimized build without
+// assertions never passes them to Asyncify.instrumentWasmImports and minifies their names.
 //
 // The library object is named, never `this`: Closure Compiler turns its methods into free
 // functions.
@@ -61,9 +62,10 @@ addToLibrary({
         running: [],
         // The activations suspended in one of the module's imports (JSPI).
         suspended: 0,
-        // The module's exports as WebAssembly exports them (Asyncify).
-        rawExports: null,
-        // The dynCall_* exports among them, once known (Asyncify).
+        // The exports of every module Asyncify instrumented, the program's and each side
+        // module's (-sMAIN_MODULE), as WebAssembly exports them (Asyncify).
+        rawExports: [],
+        // The dynCall_* exports among them, once known since the last module (Asyncify).
         dynCallExports: null,
         install() {
 #if ASYNCIFY == 2
@@ -80,7 +82,8 @@ addToLibrary({
             const state = webcppAsioEntryStacks;
             const instrumentWasmExports = Asyncify.instrumentWasmExports;
             Asyncify.instrumentWasmExports = (exports) => {
-                state.rawExports = exports;
+                state.rawExports.push(exports);
+                state.dynCallExports = null;
                 return instrumentWasmExports(exports);
             };
 #elif ASYNCIFY == 2
@@ -161,9 +164,11 @@ addToLibrary({
         if (state.dynCallExports === null) {
             const tabled = new Set(Object.values(dynCalls));
             state.dynCallExports = new Set();
-            for (const [name, original] of Object.entries(state.rawExports ?? {})) {
-                if (name.startsWith('dynCall_') || tabled.has(wasmExports[name])) {
-                    state.dynCallExports.add(original);
+            for (const exports of state.rawExports) {
+                for (const [name, original] of Object.entries(exports)) {
+                    if (name.startsWith('dynCall_') || tabled.has(wasmExports[name])) {
+                        state.dynCallExports.add(original);
+                    }
                 }
             }
         }
