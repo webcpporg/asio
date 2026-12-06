@@ -300,6 +300,24 @@ webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_return_asyncify worker_return_asyncify_no_exceptions ;
 
+# Threads whose entries return at once, joined and their memory overwritten by
+# main, in both variants: nothing of the runtime reads a thread's stack after
+# its joiner may have freed it.
+for local suspend in jspi asyncify
+{
+    for local handling in on off
+    {
+        local name = thread_exit_$(suspend)_exceptions_$(handling) ;
+        webcpp.run $(name) : browser/thread_exit_program.cpp
+          : $(worker-promises) <webcpp-suspend>$(suspend) <exception-handling>$(handling)
+          : emscripten ;
+        if $(suspend) = asyncify
+        {
+            .asyncify += $(name) ;
+        }
+    }
+}
+
 # Under JSPI, a pthread's entry suspended in an import the program lists for
 # suspension (-sJSPI_IMPORTS) refuses a run from an export listed for
 # suspension that its worker's event calls; under Asyncify, the export called
