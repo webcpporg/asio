@@ -82,13 +82,15 @@ struct worker_poll {
 }  // namespace webcpp::asio::detail
 
 // clang-format off
-// On the main thread: waits for the worker's descriptors and finishes its task with the count.
-EM_JS(void, webcpp_asio_wait_for_worker, (void* poll, void* descriptors, unsigned count, int timeout), {
-    doPollAsync(descriptors, count, timeout).then(ready => {
-        if (!ABORT) {
+// On the main thread: waits for the worker's descriptors and finishes its task with the count,
+// or with failed if the wait rejects, so that the worker never stays suspended.
+EM_JS(void, webcpp_asio_wait_for_worker, (void* poll, void* descriptors, unsigned count, int timeout, int failed), {
+    const finish = ready => {
+        if (!ABORT && !(typeof runtimeExited != 'undefined' && runtimeExited)) {
             _webcpp_asio_worker_waited(poll, ready);
         }
-    });
+    };
+    doPollAsync(descriptors, count, timeout).then(finish, () => finish(failed));
 });
 
 // On the worker: proxies the wait and suspends until resume is called; 0, at once, if the wait
@@ -117,7 +119,7 @@ namespace webcpp::asio::detail {
 inline void wait_for_worker(em_proxying_ctx* task, void* pointer) {
     auto& poll = *static_cast<worker_poll*>(pointer);
     poll.task = task;
-    webcpp_asio_wait_for_worker(pointer, poll.descriptors, poll.count, poll.timeout);
+    webcpp_asio_wait_for_worker(pointer, poll.descriptors, poll.count, poll.timeout, -EIO);
 }
 
 /** On the worker, once the main thread finished the wait: resumes the poll. */

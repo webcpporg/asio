@@ -64,11 +64,17 @@ on the main thread, where the descriptors are, through a proxied task the main
 thread finishes when the wait ends; meanwhile the worker suspends, so its own
 event loop runs and a Promise that the worker's JavaScript settles, through a
 `setTimeout`, a message or `crypto.subtle`, completes its operation. The SDK's
-own route blocks the worker in that wait. A zero-timeout worker poll keeps the
-SDK's route. The M-only `-Wl,--wrap=pthread_create` starts every thread through
-asio, which ends it with its entry's value through `pthread_exit`, so that the
-value survives the suspension under Asyncify (see the limit below). This
-private SDK boundary must be rechecked when Emscripten is upgraded.
+own route blocks the worker in that wait. A worker's poll with a zero timeout,
+which libc sends to the SDK's non-suspending import anyway, keeps the SDK's
+route. A wait the main thread's poll rejects gives the worker `EIO`, and asio
+waits again. A worker's wait therefore needs a suspendable stack, as the run
+family's turn-budget yield already does: `io_context::run` on a pthread has one,
+but a raw `poll()` with a timeout from a proxied task or a JavaScript callback
+that re-enters WebAssembly on a worker traps. The M-only
+`-Wl,--wrap=pthread_create` starts every thread through asio, which ends it
+with its entry's value through `pthread_exit`, so that the value survives the
+suspension under Asyncify (see the limit below). This private SDK boundary must
+be rechecked when Emscripten is upgraded.
 
 A browser `io_context` must run on the thread that constructed it. Other
 threads may `post` ordinary {cpp} work to its executor. One context does not
