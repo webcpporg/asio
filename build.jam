@@ -104,6 +104,7 @@ alias asio : : : : <include>include <library>/boost//headers
   <toolset>emscripten:<linkflags>-Wl,--export=emscripten_stack_get_current
   <toolset>emscripten:<linkflags>-Wl,--export=_emscripten_stack_restore
   <toolset>emscripten,<threading>multi:<linkflags>-Wl,--wrap=__syscall_poll
+  <toolset>emscripten,<threading>multi:<linkflags>-Wl,--wrap=pthread_create
   <toolset>emscripten:<source>browser-src
   <toolset>emscripten,<webcpp-suspend>jspi:<linkflags>-sJSPI
   <toolset>emscripten,<webcpp-suspend>asyncify:<linkflags>-sASYNCIFY

@@ -31,6 +31,10 @@
 #ifdef __EMSCRIPTEN_PTHREADS__
 #include <emscripten/proxying.h>
 #include <emscripten/threading.h>
+#include <pthread.h>
+
+#include <cerrno>
+#include <new>
 #endif
 
 #include <cstdint>
@@ -174,6 +178,56 @@ extern "C" int __wrap___syscall_poll(void* descriptors, unsigned count, int time
         return __real___syscall_poll(descriptors, count, timeout);
     }
     return poll.result;
+}
+
+namespace webcpp::asio::detail {
+
+/** What a thread starts with: the program's entry and its argument. */
+struct thread_start {
+    /** The entry the program gave pthread_create. */
+    void* (*entry)(void*) = nullptr;
+    /** Its argument. */
+    void* argument = nullptr;
+};
+
+/**
+ Runs the program's entry and ends the thread with its value through pthread_exit.
+
+ Tip: a worker whose io_context waits suspends (above), and under Asyncify Emscripten 6.0.11
+ loses the value an entry returns after a suspension (test/browser/probes/pthread_return.cpp);
+ pthread_exit hands the value over in WebAssembly, as returning it does on every other target.
+*/
+inline void* start_thread(void* pointer) {
+    auto* const start = static_cast<thread_start*>(pointer);
+    auto* const entry = start->entry;
+    void* const argument = start->argument;
+    delete start;
+    pthread_exit(entry(argument));
+}
+
+}  // namespace webcpp::asio::detail
+
+// The linker reserves this spelling for its wrapped function.
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
+extern "C" int __real_pthread_create(pthread_t* thread, const pthread_attr_t* attributes,
+                                     void* (*entry)(void*), void* argument);
+
+// --wrap=pthread_create selects this only in the pthread build: every thread, the standard
+// library's included, starts through start_thread, so that its entry's value survives a suspension.
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming,misc-definitions-in-headers)
+extern "C" int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attributes,
+                                     void* (*entry)(void*), void* argument) {
+    auto* const start =
+        new (std::nothrow) webcpp::asio::detail::thread_start{.entry = entry, .argument = argument};
+    if (start == nullptr) {
+        return EAGAIN;
+    }
+    int const created =
+        __real_pthread_create(thread, attributes, webcpp::asio::detail::start_thread, start);
+    if (created != 0) {
+        delete start;
+    }
+    return created;
 }
 #endif
 

@@ -65,8 +65,10 @@ thread finishes when the wait ends; meanwhile the worker suspends, so its own
 event loop runs and a Promise that the worker's JavaScript settles, through a
 `setTimeout`, a message or `crypto.subtle`, completes its operation. The SDK's
 own route blocks the worker in that wait. A zero-timeout worker poll keeps the
-SDK's route. This private SDK boundary must be rechecked when Emscripten is
-upgraded.
+SDK's route. The M-only `-Wl,--wrap=pthread_create` starts every thread through
+asio, which ends it with its entry's value through `pthread_exit`, so that the
+value survives the suspension under Asyncify (see the limit below). This
+private SDK boundary must be rechecked when Emscripten is upgraded.
 
 A browser `io_context` must run on the thread that constructed it. Other
 threads may `post` ordinary {cpp} work to its executor. One context does not
@@ -121,9 +123,12 @@ A dependency-only witness is versioned in
 `test/browser/probes/pthread_return.cpp`. It suspends a pthread entry, returns
 pointer value 42, and joins without blocking the browser main thread. With
 Emscripten 6.0.11, JSPI preserves 42; Asyncify returns zero and the witness
-fails. This does not involve Asio. Void-return worker paths with explicit {cpp}
-result storage are tested successfully in both variants. This runtime path is
-not identifiable from a target define, so no broad compile-time ban is imposed.
+fails. The witness is built without asio: a program that links asio with
+`threading=multi` starts its threads through asio's `pthread_create` wrapper,
+which keeps the value in both variants, and a worker's `io_context` wait
+suspends the worker, so without the wrapper every such entry would lose its
+value under Asyncify (`worker_return` pins it). Void-return worker paths with
+explicit {cpp} result storage are tested successfully in both variants.
 
 To reproduce from the superproject root using the configured SDK:
 
