@@ -98,7 +98,12 @@ int joined(void* (*entry)(void*), bool cancel, void const* expected) {
     return matched;
 }
 
-/** Detached threads, each freed by the main thread's event loop before the next starts. */
+/**
+ Detached threads, each freed by the main thread's event loop before the next starts. The group
+ checks that detached threads still start, end and are freed under asio's start; the race itself
+ is the joined groups' (the main thread frees a detached block only when it runs its event loop,
+ so no allocation of main's can overtake a detached thread's end here).
+*/
 void detached() {
     webcpp::asio::io_context io;
     for (int index = 0; index != detached_threads; ++index) {
@@ -120,6 +125,11 @@ void detached() {
             io.restart();
             io.run();  // lint-run: the main thread's event loop, which frees the detached block
             overwrite_freed_block();
+        }
+        if (after != 2) {
+            BOOST_ERROR("a detached thread did not end within 5000 turns of the event loop");
+            std::printf("  the detached thread of index %d\n", index);
+            return;
         }
     }
     BOOST_TEST_EQ(detached_done.load(), detached_threads);
