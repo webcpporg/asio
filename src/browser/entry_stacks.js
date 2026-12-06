@@ -28,7 +28,13 @@
 // asynchronous, and those whose names match ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS (EM_ASYNC_JS's
 // __asyncjs__ and the program's own -sJSPI_IMPORTS), the pattern built from the same setting.
 //
-// Under Asyncify the stack is alone while nothing sleeps (Asyncify.currData).
+// Under Asyncify the stack is alone while nothing sleeps (Asyncify.currData) and no import that
+// Emscripten does not make suspending is on it: an export called from JavaScript that such an
+// import runs (an EM_ASM, a library function) would unwind through that JavaScript into the export
+// below, which Asyncify cannot do. The depth of those imports is kept by wrapping each of them,
+// this library's own import excepted, which the run family calls to ask. Asyncify's export stack
+// (Asyncify.exportCallStack) cannot tell: the invoke_* imports of JavaScript exception handling,
+// which Asyncify unwinds through, push the table's functions on it too.
 //
 // The library object is named, never `this`: Closure Compiler turns its methods into free
 // functions.
@@ -45,9 +51,43 @@ addToLibrary({
         running: [],
         // The activations suspended in one of the module's imports (JSPI).
         suspended: 0,
+        // The imports Emscripten does not make suspending on the stack (Asyncify).
+        plainImports: 0,
         install() {
-#if ASYNCIFY == 2
+#if ASYNCIFY
             const state = webcppAsioEntryStacks;
+            // The imports Emscripten makes suspending, by the predicate of its own
+            // instrumentWasmImports.
+            const importPattern = {{{
+                new RegExp(`^(${ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS.map((x) => x.split('.')[1])
+                    .join('|').replace(/\*/g, '.*')})$`)
+            }}};
+            const suspending = (name, original) => original.isAsync || importPattern.test(name);
+#endif
+#if ASYNCIFY == 1
+            const instrumentWasmImports = Asyncify.instrumentWasmImports;
+            Asyncify.instrumentWasmImports = (imports) => {
+                for (const [name, original] of Object.entries(imports)) {
+                    if (typeof original !== 'function' || suspending(name, original) ||
+                        name === 'webcpp_asio_entry_stack_alone') {
+                        continue;
+                    }
+                    const counted = (...parameters) => {
+                        state.plainImports += 1;
+                        try {
+                            return original(...parameters);
+                        } finally {
+                            state.plainImports -= 1;
+                        }
+                    };
+                    counted.isAsync = original.isAsync;
+                    // The dynamic linker reads a function's signature from it.
+                    counted.sig = original.sig;
+                    imports[name] = counted;
+                }
+                return instrumentWasmImports(imports);
+            };
+#elif ASYNCIFY == 2
             const remove = (activation) => {
                 const index = state.running.indexOf(activation);
                 if (index >= 0) {
@@ -73,18 +113,12 @@ addToLibrary({
                     return result.finally(() => remove(activation));
                 };
             };
-            // The imports Emscripten makes suspending, by the predicate of its own
-            // instrumentWasmImports, each wrapped in place, before Emscripten wraps it, so that
-            // crypto's own bookkeeping still finds it among the module's imports.
-            const importPattern = {{{
-                new RegExp(`^(${ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS.map((x) => x.split('.')[1])
-                    .join('|').replace(/\*/g, '.*')})$`)
-            }}};
+            // The imports Emscripten makes suspending, each wrapped in place, before Emscripten
+            // wraps it, so that crypto's own bookkeeping still finds it among the module's imports.
             const instrumentWasmImports = Asyncify.instrumentWasmImports;
             Asyncify.instrumentWasmImports = (imports) => {
                 for (const [name, original] of Object.entries(imports)) {
-                    if (typeof original !== 'function' ||
-                        !(original.isAsync || importPattern.test(name))) {
+                    if (typeof original !== 'function' || !suspending(name, original)) {
                         continue;
                     }
                     const counted = (...parameters) => {
@@ -121,7 +155,8 @@ addToLibrary({
     ],
     webcpp_asio_entry_stack_alone: () => {
 #if ASYNCIFY == 1
-        return Asyncify.currData === null ? 1 : 0;
+        const state = webcppAsioEntryStacks;
+        return Asyncify.currData === null && state.plainImports === 0 ? 1 : 0;
 #elif ASYNCIFY == 2
         const state = webcppAsioEntryStacks;
         return state.suspended === 0 && state.running.length <= 1 ? 1 : 0;
