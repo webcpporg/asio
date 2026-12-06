@@ -28,13 +28,20 @@
 // asynchronous, and those whose names match ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS (EM_ASYNC_JS's
 // __asyncjs__ and the program's own -sJSPI_IMPORTS), the pattern built from the same setting.
 //
-// Under Asyncify the stack is alone while nothing sleeps (Asyncify.currData) and no import that
-// Emscripten does not make suspending is on it: an export called from JavaScript that such an
-// import runs (an EM_ASM, a library function) would unwind through that JavaScript into the export
-// below, which Asyncify cannot do. The depth of those imports is kept by wrapping each of them,
-// this library's own import excepted, which the run family calls to ask. Asyncify's export stack
-// (Asyncify.exportCallStack) cannot tell: the invoke_* imports of JavaScript exception handling,
-// which Asyncify unwinds through, push the table's functions on it too.
+// Under Asyncify the stack is alone while nothing sleeps (Asyncify.currData) and Asyncify's stack
+// of exports (Asyncify.exportCallStack, kept by the wrapper Emscripten puts around each export)
+// holds one call of an export from JavaScript: an export called from JavaScript that a running
+// export called (an EM_ASM's, a library function's) would unwind through that JavaScript into the
+// export below, which Asyncify cannot do. The dynCall_* exports above the outermost call are not
+// counted: the invoke_* imports of JavaScript exception handling, which Asyncify unwinds through,
+// call them. The outermost call counts whatever it is, since the runtime calls a pthread's entry
+// through one. They are known by their names where the exports keep them, and else (a release
+// build, which minifies the names) through Emscripten's table of them, dynCalls, which holds their
+// final functions (wasmExports'), the exports as WebAssembly gave them being kept from
+// Asyncify.instrumentWasmExports, wrapped here. A dynCall_* export that other JavaScript calls
+// above the outermost call, embind's or a program's, is therefore not seen. The imports themselves
+// cannot tell, since an optimized build without assertions never passes them to
+// Asyncify.instrumentWasmImports and minifies their names.
 //
 // The library object is named, never `this`: Closure Compiler turns its methods into free
 // functions.
@@ -44,6 +51,9 @@ addToLibrary({
 #if ASYNCIFY
         '$Asyncify',
 #endif
+#if ASYNCIFY == 1
+        '$dynCalls',
+#endif
     ],
     $webcppAsioEntryStacks__postset: 'webcppAsioEntryStacks.install();',
     $webcppAsioEntryStacks: {
@@ -51,10 +61,12 @@ addToLibrary({
         running: [],
         // The activations suspended in one of the module's imports (JSPI).
         suspended: 0,
-        // The imports Emscripten does not make suspending on the stack (Asyncify).
-        plainImports: 0,
+        // The module's exports as WebAssembly exports them (Asyncify).
+        rawExports: null,
+        // The dynCall_* exports among them, once known (Asyncify).
+        dynCallExports: null,
         install() {
-#if ASYNCIFY
+#if ASYNCIFY == 2
             const state = webcppAsioEntryStacks;
             // The imports Emscripten makes suspending, by the predicate of its own
             // instrumentWasmImports.
@@ -65,27 +77,11 @@ addToLibrary({
             const suspending = (name, original) => original.isAsync || importPattern.test(name);
 #endif
 #if ASYNCIFY == 1
-            const instrumentWasmImports = Asyncify.instrumentWasmImports;
-            Asyncify.instrumentWasmImports = (imports) => {
-                for (const [name, original] of Object.entries(imports)) {
-                    if (typeof original !== 'function' || suspending(name, original) ||
-                        name === 'webcpp_asio_entry_stack_alone') {
-                        continue;
-                    }
-                    const counted = (...parameters) => {
-                        state.plainImports += 1;
-                        try {
-                            return original(...parameters);
-                        } finally {
-                            state.plainImports -= 1;
-                        }
-                    };
-                    counted.isAsync = original.isAsync;
-                    // The dynamic linker reads a function's signature from it.
-                    counted.sig = original.sig;
-                    imports[name] = counted;
-                }
-                return instrumentWasmImports(imports);
+            const state = webcppAsioEntryStacks;
+            const instrumentWasmExports = Asyncify.instrumentWasmExports;
+            Asyncify.instrumentWasmExports = (exports) => {
+                state.rawExports = exports;
+                return instrumentWasmExports(exports);
             };
 #elif ASYNCIFY == 2
             const remove = (activation) => {
@@ -151,12 +147,30 @@ addToLibrary({
         '$webcppAsioEntryStacks',
 #if ASYNCIFY == 1
         '$Asyncify',
+        '$dynCalls',
 #endif
     ],
     webcpp_asio_entry_stack_alone: () => {
 #if ASYNCIFY == 1
         const state = webcppAsioEntryStacks;
-        return Asyncify.currData === null && state.plainImports === 0 ? 1 : 0;
+        if (Asyncify.currData !== null) {
+            return 0;
+        }
+        // The dynCall_* exports, once the exports are assigned: by their names, or (names
+        // minified) as the exports whose final functions dynCalls holds.
+        if (state.dynCallExports === null) {
+            const tabled = new Set(Object.values(dynCalls));
+            state.dynCallExports = new Set();
+            for (const [name, original] of Object.entries(state.rawExports ?? {})) {
+                if (name.startsWith('dynCall_') || tabled.has(wasmExports[name])) {
+                    state.dynCallExports.add(original);
+                }
+            }
+        }
+        // The outermost call counts whatever it is: a pthread's entry is called through one.
+        const calls = Asyncify.exportCallStack.filter(
+            (exported, index) => index === 0 || !state.dynCallExports.has(exported));
+        return calls.length <= 1 ? 1 : 0;
 #elif ASYNCIFY == 2
         const state = webcppAsioEntryStacks;
         return state.suspended === 0 && state.running.length <= 1 ? 1 : 0;

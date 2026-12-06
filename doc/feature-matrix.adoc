@@ -622,9 +622,9 @@ under Node; the lane `browser-threads`;
 `event`, `sockets`, `transport`, `resolver`, and their declared suspension/EH variants
 | Browser run refused across the module's entry stacks
 | `suspended_entry`, both suspensions and EH settings, with assertions counted
-and off, and `detection`; `suspended_entry_worker_exceptions_on/off`, JSPI
-with `threading=multi` under Node, for a pthread's entry suspended in a listed
-import; keep the undetected calls of <<asio-run-callers>> documented
+and off, and `detection`; `suspended_entry_worker_exceptions_on/off` and
+their Asyncify counterparts, with `threading=multi` under Node, for a
+pthread's entry; keep the undetected calls of <<asio-run-callers>> documented
 | Asio coroutine timer in browser configurations
 | `asio_coroutine_exceptions_on/off` and Asyncify counterparts under Node;
 the same coroutine timer also passed in HeadlessChrome 153.0.8010.12 for all

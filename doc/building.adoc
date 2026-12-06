@@ -98,11 +98,14 @@ be rechecked when Emscripten is upgraded.
 On Emscripten, in both threading modes, `src/browser/entry_stacks.js`, linked
 with `--js-library`, keeps the module's entry stacks for the run family's
 refusal (see <<asio-run-callers>>). It depends on Emscripten internals of the
-pinned SDK, rechecked when Emscripten is upgraded: `Asyncify.makeAsyncFunction`
-and `Asyncify.instrumentWasmImports`, which it wraps; `Asyncify.currData`,
-which it reads under Asyncify; the setting `ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS`,
-from which it builds the pattern of the imports Emscripten makes suspending;
-and the `isAsync` and `sig` properties of an import function.
+pinned SDK, rechecked when Emscripten is upgraded. Under JSPI:
+`Asyncify.makeAsyncFunction` and `Asyncify.instrumentWasmImports`, which it
+wraps; the setting `ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS`, from which it builds the
+pattern of the imports Emscripten makes suspending; and the `isAsync` and
+`sig` properties of an import function. Under Asyncify:
+`Asyncify.instrumentWasmExports`, which it wraps; `Asyncify.currData` and
+`Asyncify.exportCallStack`, which it reads; the `dynCall_*` exports, which
+the `invoke_*` imports call; and the runtime's table of them, `dynCalls`.
 
 A browser `io_context` must run on the thread that constructed it. Other
 threads may `post` ordinary {cpp} work to its executor. One context does not
