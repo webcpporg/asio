@@ -202,15 +202,16 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 
 The worker Promise, rejected-wait and return-value rows also pass under Node
 (`worker_promises`, `worker_poll_failure`, `worker_return`). The suite row is
-the lane `browser-threads`: the S tests built with `threading=multi`, run under
-Node on the main thread; it is not evidence that each of them runs on a worker.
-A program that links asio with `threading=multi` starts every thread through
-asio's `pthread_create` wrapper, which under Asyncify ends the thread with its
-entry's value through `pthread_exit`, and under JSPI returns it, so the value
-survives the suspension of a worker's wait in both variants (`thread_exit`
-checks that nothing reads a joined thread's stack). The last row is a dependency-only witness, built without
-asio: a suspended pthread returning pointer value 42 joins with zero under the
-pinned Asyncify SDK, and the versioned probe fails that assertion.
+the lane `browser-threads`: the S tests built with `threading=multi`, run
+under Node on the main thread; it is not evidence that each of them runs on a
+worker. A program that links asio with `threading=multi` starts every thread
+through asio's `pthread_create` wrapper, which under Asyncify ends the thread
+with its entry's value through `pthread_exit`, and under JSPI returns it, so
+the value survives the suspension of a worker's wait in both variants
+(`thread_exit` checks that nothing reads a freed thread's stack). The last row
+is a dependency-only witness, built without asio: a suspended pthread
+returning pointer value 42 joins with zero under the pinned Asyncify SDK, and
+the versioned probe fails that assertion.
 
 [#asio-feature-wasip2]
 ==== Asio on WASIp2
@@ -614,7 +615,9 @@ timer progress, cancellation and two-runner ownership
 | Browser M contexts and main-thread handoff
 | `test/browser//browser-workers`, both suspensions and EH settings;
 `worker_promises`, `worker_poll_failure`, `worker_return` and their variants
-under Node; the lane `browser-threads`;
+under Node; `thread_exit` in both suspensions and EH settings, threads that
+return, call `pthread_exit`, are cancelled or are detached before they ever
+wait; the lane `browser-threads`;
 `test/browser/probes/pthread_return.cpp` is the separate SDK counterexample
 | P2 Cobalt/TLS
 | `test/wasip2_tls_cobalt` and its `wasip2-tls` lane in both EH profiles

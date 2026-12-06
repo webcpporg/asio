@@ -77,26 +77,30 @@ the source inventory, SDK verification and external consumer recipe.
 Select `threading=multi` together with either suspension variant and exception
 setting. The public target supplies `-pthread` through the toolset and the
 threaded main-poll adapter. It does not move `main` to a worker automatically.
-The M-only `-Wl,--wrap=__syscall_poll` adapter uses the pinned SDK's async poll
-on the actual browser main thread. A worker's wait goes to the same async poll
-on the main thread, where the descriptors are, through a proxied task the main
-thread finishes when the wait ends; meanwhile the worker suspends, so its own
-event loop runs and a Promise that the worker's JavaScript settles, through a
-`setTimeout`, a message or `crypto.subtle`, completes its operation. The SDK's
-own route blocks the worker in that wait. A worker's poll with a zero timeout,
-which libc sends to the SDK's non-suspending import anyway, keeps the SDK's
-route. A wait the main thread's poll rejects gives the worker `EIO`, and asio
-waits again. A worker's wait therefore needs a suspendable stack, as the run
-family's turn-budget yield already does: `io_context::run` on a pthread has one,
-but a raw `poll()` with a timeout from a proxied task or a JavaScript callback
-that re-enters WebAssembly on a worker traps. The M-only
+The M-only `-Wl,--wrap=__syscall_poll` adapter uses the pinned SDK's async
+poll on the actual browser main thread. A worker's wait goes to the same async
+poll on the main thread, where the descriptors are, through a proxied task the
+main thread finishes when the wait ends; meanwhile the worker suspends, so its
+own event loop runs and a Promise that the worker's JavaScript settles,
+through a `setTimeout`, a message or `crypto.subtle`, completes its operation.
+The SDK's own route blocks the worker in that wait. A worker's poll with a
+zero timeout, which libc sends to the SDK's non-suspending import anyway,
+keeps the SDK's route. A wait the main thread's poll rejects gives the worker
+`EIO`, and asio waits again. A worker's wait therefore needs a suspendable
+stack, as the run family's turn-budget yield already does: `io_context::run`
+on a pthread has one, but a raw `poll()` with a timeout from a proxied task or
+a JavaScript callback that re-enters WebAssembly on a worker traps. The M-only
 `-Wl,--wrap=pthread_create` starts every thread through asio, which under
 Asyncify ends it with its entry's value through `pthread_exit`, so that the
 value survives the suspension (see the limit below). Under JSPI, which keeps
-the value, the entry returns it: a thread ended inside its entry's activation
-would be joined, and its stack freed, before the runtime checks that stack in
-a debug build (`thread_exit`). This private SDK boundary must
-be rechecked when Emscripten is upgraded.
+the value, the thread's activation first suspends once, for a microtask, and
+the entry then returns it: in a debug build the runtime checks the thread's
+stack when the activation first returns its promise, and a thread ended inside
+it before any suspension (by `pthread_exit` or a cancellation) would be
+joined, and its stack freed, by then (`thread_exit`). As without asio, a JSPI
+thread that leaves a keepalive (a pending `emscripten_set_timeout`) outlives
+its entry's return, where `pthread_exit` ends an Asyncify thread regardless.
+This private SDK boundary must be rechecked when Emscripten is upgraded.
 
 On Emscripten, in both threading modes, `src/browser/entry_stacks.js`, linked
 with `--js-library`, keeps the module's entry stacks for the run family's

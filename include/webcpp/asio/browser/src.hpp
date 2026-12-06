@@ -193,6 +193,13 @@ extern "C" int __wrap___syscall_poll(void* descriptors, unsigned count, int time
     return poll.result;
 }
 
+// clang-format off
+// On a thread under JSPI: suspends its activation once, for a microtask, before its entry runs.
+EM_ASYNC_JS(void, webcpp_asio_thread_started, (), {
+    await Promise.resolve();
+});
+// clang-format on
+
 namespace webcpp::asio::detail {
 
 /** What a thread starts with: the program's entry and its argument. */
@@ -205,25 +212,28 @@ struct thread_start {
 
 /**
  Runs the program's entry and ends the thread with its value: under Asyncify through
- pthread_exit, under JSPI by returning it.
+ pthread_exit; under JSPI, after one suspension of the thread's activation, by returning it.
 
  Tip: a worker whose io_context waits suspends (above), and under Asyncify Emscripten 6.0.11
  loses the value an entry returns after a suspension (test/browser/probes/pthread_return.cpp);
  pthread_exit hands the value over in WebAssembly, as returning it does on every other target.
- JSPI keeps the value, and there a thread ended by pthread_exit inside its entry's promising
- activation is joined, and its stack freed, before the runtime checks that stack's cookie, which
- a debug build then reads from memory the joiner may have reused
+ JSPI keeps the value. There the runtime checks the thread's stack cookie when the entry's
+ promising activation first returns its promise, in a debug build: a thread ended inside the
+ activation before it ever suspended (by pthread_exit, the program's own or a cancellation) is
+ already joined, and its stack freed, by then, and the check reads memory the joiner may have
+ reused. The suspension at the start makes that first return happen while the stack is live; a
+ later end rejects the promise, which the runtime awaits without the check
  (test/browser/thread_exit_program.cpp).
 */
 inline void* start_thread(void* pointer) {
     std::unique_ptr<thread_start> owned(static_cast<thread_start*>(pointer));
     thread_start const start = *owned;
     owned.reset();  // pthread_exit runs no destructor of this frame.
-    void* const value = start.entry(start.argument);
     if (emscripten_has_asyncify() == 2) {
-        return value;
+        webcpp_asio_thread_started();
+        return start.entry(start.argument);
     }
-    pthread_exit(value);
+    pthread_exit(start.entry(start.argument));
 }
 
 }  // namespace webcpp::asio::detail
