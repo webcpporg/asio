@@ -169,8 +169,8 @@ The SSL settings record does not encrypt data. See <<asio-sockets>>.
 
 The run family must execute on a stack configured for suspension, alone on
 the module's one {cpp} stack: a call from an export listed for suspension
-while `main` is suspended, or from JavaScript a running `main` called (JSPI),
-is refused (`suspended_entry`, see <<asio-run-callers>>). A browser
+while `main` is suspended, or from JavaScript a running `main` called, is
+refused (`suspended_entry`, see <<asio-run-callers>>). A browser
 yield gives the host an opportunity to run; it does not guarantee a timer
 deadline or a rendered frame. EH on uses Wasm exceptions with JSPI and the
 configured JavaScript exception mechanism with Asyncify.
@@ -620,6 +620,11 @@ under Node; the lane `browser-threads`;
 | Browser scheduling, timers, Promise/event bridge and transports
 | `reactor`, `run_family`, `turn_limit`, `timers`, `allocation`, `promise`,
 `event`, `sockets`, `transport`, `resolver`, and their declared suspension/EH variants
+| Browser run refused across the module's entry stacks
+| `suspended_entry`, both suspensions and EH settings, with assertions counted
+and off, and `detection`; `suspended_entry_worker_exceptions_on/off`, JSPI
+with `threading=multi` under Node, for a pthread's entry suspended in a listed
+import; keep the undetected calls of <<asio-run-callers>> documented
 | Asio coroutine timer in browser configurations
 | `asio_coroutine_exceptions_on/off` and Asyncify counterparts under Node;
 the same coroutine timer also passed in HeadlessChrome 153.0.8010.12 for all

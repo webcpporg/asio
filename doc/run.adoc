@@ -143,10 +143,14 @@ resumed first and unwound, and one called synchronously from JavaScript that
 a running `main` called would return its promise there and let `main` go
 on over its frames. asio's JavaScript library
 (`src/browser/entry_stacks.js`) keeps the module's suspended and running
-entry stacks, under JSPI, and reads Asyncify's own state, so that such a
-call, on any io_context, is refused before it suspends. An export listed for
-suspension may call the run family once `main` returned, as it may wait
-for crypto's synchronous forms then. A call
+entry stacks under JSPI, counting the imports Emscripten makes suspending by
+Emscripten's own rule (those it marks asynchronous, `EM_ASYNC_JS` and the
+program's `-sJSPI_IMPORTS`), and under Asyncify reads Asyncify's own state
+and counts the imports that cannot suspend while they run (an `EM_ASM`, an
+`EM_JS`, a library function), so that such a call, on any io_context, is
+refused before it suspends. An export listed for suspension may call the run
+family after `main` returned, as it may wait for crypto's synchronous forms
+then. A call
 while either is set (a nested call from a handler, a `run` from a
 JavaScript event while `run` waits, a `run` from a registration's
 `deliver`) is a precondition violation, reported by `BOOST_ASSERT_MSG`,
@@ -161,21 +165,32 @@ only private code or Boost's, never another member of the family, whose
 admission would refuse the call its caller flagged.
 
 Detection is of a call of this run family on the context whose flag or
-bridge is set. Four calls go undetected: a call from an export of the
-program's own that is not listed for suspension, which nothing tells from
-`main` until its first suspension fails; a call through a reference to the shipped backend's base context, which reaches Boost's
-own `run`; `poll`, `poll_one` and `dispatch`, which are Boost's and no
-member of the run family, called from a JavaScript event; and a call on
-another io_context, whose flag and bridge are its own, from a handler or
-a delivery of this one (one from an export while `main` is suspended or runs
-below it is refused, as above).
+bridge is set. Five calls go undetected: under JSPI, a call from an export
+of the program's own that is not listed for suspension, called from
+JavaScript that `main` called, which nothing tells from `main` until its
+first suspension fails (under Asyncify the import below it is counted and
+the call refused); under JSPI on a worker, a call from an export listed for
+suspension, called synchronously from JavaScript that a pthread's entry
+called while nothing is suspended, since the runtime makes that entry
+promising itself and asio does not keep it (one called while the entry is
+suspended in an import is refused, and under Asyncify the import below it is
+counted); a call through a reference to the shipped backend's base context,
+which reaches Boost's own `run`; `poll`, `poll_one` and `dispatch`, which
+are Boost's and no member of the run family, called from a JavaScript event;
+and a call on another io_context, whose flag and bridge are its own, from a
+handler or a delivery of this one (one from an export while `main` is
+suspended or runs below it is refused, as above).
 
 _Held by_ `suspended_entry`, in each variant, with and without exceptions,
 with assertions counted and off: a `run` on another io_context from an
 export listed for suspension, called from a `setTimeout` while `main`
-waits in a `run` that wakes every millisecond, and, under JSPI, called
-synchronously from JavaScript that a handler of the `run` of `main` calls.
-And by `detection`, in each variant, with and without exceptions, with
+waits in a `run` that wakes every millisecond; called synchronously from
+JavaScript that a handler of the `run` of `main` calls; and, under JSPI,
+called from a `setTimeout` while `main` is suspended in an import the
+program lists in `-sJSPI_IMPORTS`. By `suspended_entry_worker`, with
+`threading=multi` under Node and JSPI, with and without exceptions: the same export
+called from a `setTimeout` on a worker while the pthread's entry is
+suspended in such an import. And by `detection`, in each variant, with and without exceptions, with
 an assertion handler counting the assertions and with assertions off: a
 nested `run_for`, `run_one` and the other timed forms nested one after
 another in a single `run`, a `run` from a JavaScript `setTimeout` while
