@@ -47,7 +47,9 @@ namespace {
 void a_post_from_an_event_wakes_run() {
     waiting state;
     // A function expression: clang-format splits an arrow function's => into = >.
+    // clang-format off
     EM_ASM({ setTimeout(function() { _test_release($0); }, 20); }, &state);
+    // clang-format on
     BOOST_TEST_EQ(state.io.run(), 1U);  // lint-run: the test's event loop, woken by an event
     BOOST_TEST_EQ(state.released, 1);
 }

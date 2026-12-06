@@ -142,9 +142,11 @@ void a_call_from_an_event_while_run_waits_is_refused() {
     webcpp::asio::io_context io;
     std::size_t from_event = untouched;
     guard_type guard(io.get_executor());
+    // clang-format off
     EM_ASM(
         { setTimeout(function() { _test_run_from_an_event($0, $1, $2); }, 0); }, &io, &from_event,
         &guard);
+    // clang-format on
     const std::size_t before = seen.failed;
     BOOST_TEST_EQ(io.run(), 1U);  // lint-run: the test's event loop
     BOOST_TEST_EQ(from_event, 0U);

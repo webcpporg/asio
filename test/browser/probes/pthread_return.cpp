@@ -62,6 +62,7 @@ int main() {
     }
     std::printf("join result %d value %d\n", joined, returned);
     const int status = (joined != 0 || value != &result || result != 42) ? 1 : 0;
+    // clang-format off
     EM_ASM(
         {
             if (Module['webcppTestFinished']) {
@@ -69,6 +70,7 @@ int main() {
             }
         },
         status);
+    // clang-format on
     std::puts("worker runtime complete");
     return status;
 }

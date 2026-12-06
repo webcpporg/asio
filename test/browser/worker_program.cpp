@@ -101,7 +101,9 @@ void* run_worker(void* pointer) {
         if (ec || !emscripten_is_main_browser_thread()) {
             ++result.errors;
         }
+        // clang-format off
         MAIN_THREAD_EM_ASM({ document.body.dataset.workerHandoff = 'complete'; });
+        // clang-format on
         ++result.callbacks;
 #ifdef WEBCPP_TEST_WORKER_AFFINITY
         // An invalid main-thread runner is rejected before reading the worker's JS handles.
@@ -118,6 +120,7 @@ void* run_worker(void* pointer) {
     return nullptr;
 }
 
+// clang-format off
 EM_ASYNC_JS(void, wait_worker, (const void* done), {
     const deadline = performance.now() + 5000;
     while (!Atomics.load(HEAP32, done >>> 2)) {
@@ -126,9 +129,12 @@ EM_ASYNC_JS(void, wait_worker, (const void* done), {
         await new Promise(function(resolve) { setTimeout(resolve, 5); });
     }
 });
+// clang-format on
 
+// clang-format off
 EM_ASYNC_JS(void, settle, (),
             { await new Promise(function(resolve) { setTimeout(resolve, 30); }); });
+// clang-format on
 }  // namespace
 
 int main() {
@@ -147,8 +153,10 @@ int main() {
     BOOST_TEST_EQ(result.errors.load(), 0);
     BOOST_TEST_EQ(result.cancellations, 1);
     BOOST_TEST_EQ(result.callbacks, 1);
+    // clang-format off
     BOOST_TEST_EQ(
         EM_ASM_INT({ return Object.is(document.body.dataset.workerHandoff, 'complete'); }), 1);
+    // clang-format on
 
     allocation_counts allocations;
     int allocated_calls = 0;
