@@ -49,6 +49,7 @@ void instrument_another_module() {
 
 /** A run inside a try block, its handler and its timer: how many handlers ran. */
 std::size_t run_in_try() {
+#ifdef __cpp_exceptions
     try {
         webcpp::asio::io_context io;
         std::size_t ran = 0;
@@ -64,6 +65,9 @@ std::size_t run_in_try() {
     } catch (std::exception const&) {
         return 0;
     }
+#else
+    return 0;  // The program is built with exceptions (test/Jamfile); this is never run.
+#endif
 }
 
 }  // namespace
