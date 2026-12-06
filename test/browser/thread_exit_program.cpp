@@ -16,8 +16,8 @@
 #include <pthread.h>
 #include <boost/core/lightweight_test.hpp>
 
+#include <array>
 #include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,10 +35,12 @@ void* entry(void* argument) {
 }  // namespace
 
 int main() {
+    // What each thread returns: the address of its own element.
+    std::array<int, threads> values{};
     int returned = 0;
     for (int index = 0; index != threads; ++index) {
         pthread_t thread{};
-        auto* const value = reinterpret_cast<void*>(static_cast<std::uintptr_t>(index + 1));
+        void* const value = &values.at(static_cast<std::size_t>(index));
         if (!BOOST_TEST_EQ(pthread_create(&thread, nullptr, entry, value), 0)) {
             break;
         }
