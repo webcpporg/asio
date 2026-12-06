@@ -65,8 +65,15 @@ webcpp.drive browser_worker_main : main_profile_program.cpp
     <library>/webcpp//node-test
   : run.mjs : --mode workers ;
 
+# A worker's io_context awaits promises that the worker's own JavaScript
+# settles, a macrotask's and crypto.subtle's among them.
+webcpp.drive browser_worker_promises : worker_promise_program.cpp
+  : <threading>multi <webcpp-drive-timeout>60 <library>/webcpp/asio//asio
+    <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
+  : run.mjs : --mode workers ;
+
 webcpp.lane browser-workers : browser_workers browser_worker_affinity
-  browser_worker_main : emscripten ;
+  browser_worker_main browser_worker_promises : emscripten ;
 
 for local mode in hint_one hint_one_allocator
 {

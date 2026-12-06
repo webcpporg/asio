@@ -239,6 +239,21 @@ webcpp.run-fail return_after_suspension_asyncify : return_after_suspension_test.
 .asyncify += never_finishes_asyncify return_after_suspension_asyncify ;
 
 .asyncify += ssl_asyncify ssl_asyncify_no_exceptions ;
+
+# A worker's io_context awaits promises its own JavaScript settles, a
+# macrotask's and crypto.subtle's among them, under node, on both variants;
+# the browser lane runs the same program in Chrome's workers.
+local worker-promises = <threading>multi <linkflags>-sPTHREAD_POOL_SIZE=1 ;
+webcpp.run worker_promises : browser/worker_promise_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_promises_no_exceptions : browser/worker_promise_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_promises_asyncify : browser/worker_promise_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_promises_asyncify_no_exceptions : browser/worker_promise_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_promises_asyncify worker_promises_asyncify_no_exceptions ;
+
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 
 webcpp.run ssl : ssl_test.cpp : <library>/webcpp/asio//openssl-tests
