@@ -266,6 +266,19 @@ webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_return_asyncify worker_return_asyncify_no_exceptions ;
 
+# A worker's wait that the main thread's poll rejects returns an error to the
+# worker, which waits again, on both variants.
+webcpp.run worker_poll_failure : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_poll_failure_no_exceptions : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_poll_failure_asyncify : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_poll_failure_asyncify_no_exceptions
+  : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_poll_failure_asyncify worker_poll_failure_asyncify_no_exceptions ;
+
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 
 webcpp.run ssl : ssl_test.cpp : <library>/webcpp/asio//openssl-tests
