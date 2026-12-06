@@ -21,10 +21,10 @@ window.Module = {
         if (typeof doPollAsync !== 'function') throw new Error('missing pinned SDK doPollAsync')
         const original = doPollAsync
         doPollAsync = (descriptors, count, timeout) => {
-            // A worker's wait reaches the SDK's queues through asio's adapter on the main thread,
-            // named in a debug link; the SDK's own proxy still carries a worker's zero timeouts.
+            // asio's worker adapter marks its call of the SDK's poll (browser/src.hpp); the SDK's
+            // own proxy still carries a worker's zero timeouts.
             const worker = !!PThread.currentProxiedOperationCallerThread ||
-                new Error().stack.includes('webcpp_asio_wait_for_worker')
+                Module['webcppAsioWorkerWait'] === true
             report.polls.push({worker, timeout})
             return original(descriptors, count, timeout)
         }

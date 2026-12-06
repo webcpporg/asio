@@ -83,14 +83,23 @@ struct worker_poll {
 
 // clang-format off
 // On the main thread: waits for the worker's descriptors and finishes its task with the count,
-// or with failed if the wait rejects, so that the worker never stays suspended.
+// or with failed if the wait rejects, so that the worker never stays suspended. While it calls
+// the SDK's poll, Module.webcppAsioWorkerWait is true: a page's own wrapper of that poll can tell
+// a worker's wait from the main thread's (test/browser/worker_page.html).
 EM_JS(void, webcpp_asio_wait_for_worker, (void* poll, void* descriptors, unsigned count, int timeout, int failed), {
     const finish = ready => {
         if (!ABORT && !(typeof runtimeExited != 'undefined' && runtimeExited)) {
             _webcpp_asio_worker_waited(poll, ready);
         }
     };
-    doPollAsync(descriptors, count, timeout).then(finish, () => finish(failed));
+    let wait;
+    Module['webcppAsioWorkerWait'] = true;
+    try {
+        wait = doPollAsync(descriptors, count, timeout);
+    } finally {
+        Module['webcppAsioWorkerWait'] = false;
+    }
+    wait.then(finish, () => finish(failed));
 });
 
 // On the worker: proxies the wait and suspends until resume is called; 0, at once, if the wait
