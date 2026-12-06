@@ -34,6 +34,7 @@
 #include <pthread.h>
 
 #include <cerrno>
+#include <memory>
 #include <new>
 #endif
 
@@ -209,11 +210,10 @@ struct thread_start {
  pthread_exit hands the value over in WebAssembly, as returning it does on every other target.
 */
 inline void* start_thread(void* pointer) {
-    auto* const start = static_cast<thread_start*>(pointer);
-    auto* const entry = start->entry;
-    void* const argument = start->argument;
-    delete start;
-    pthread_exit(entry(argument));
+    std::unique_ptr<thread_start> owned(static_cast<thread_start*>(pointer));
+    thread_start const start = *owned;
+    owned.reset();  // pthread_exit runs no destructor of this frame.
+    pthread_exit(start.entry(start.argument));
 }
 
 }  // namespace webcpp::asio::detail
