@@ -36,12 +36,12 @@
 // counted: the invoke_* imports of JavaScript exception handling, which Asyncify unwinds through,
 // call them. The outermost call counts whatever it is, since the runtime calls a pthread's entry
 // through one. They are known by their names where the exports keep them, and else (a release
-// build, which minifies the names) through Emscripten's table of them, dynCalls, which holds their
-// final functions (wasmExports'), the exports as WebAssembly gave them being kept from
-// Asyncify.instrumentWasmExports, wrapped here, for every module it instruments: the program's
-// and each side module's (-sMAIN_MODULE), which the dynamic linker instruments after it. A
-// dynCall_* export that other JavaScript calls above the outermost call, embind's or a program's,
-// is therefore not seen. The imports themselves cannot tell, since an optimized build without
+// build, which minifies the names) through Emscripten's internal table of them, dynCalls, which
+// holds their final functions (wasmExports'), the exports as WebAssembly gave them being kept from
+// Asyncify.instrumentWasmExports, wrapped here, for every module it instruments: the program's and
+// each side module's (-sMAIN_MODULE), which the dynamic linker instruments after it. A dynCall_*
+// export that other JavaScript calls above the outermost call, embind's or a program's, is
+// therefore not seen. The imports themselves cannot tell, since an optimized build without
 // assertions never passes them to Asyncify.instrumentWasmImports and minifies their names.
 //
 // The library object is named, never `this`: Closure Compiler turns its methods into free
@@ -53,8 +53,9 @@ addToLibrary({
         '$Asyncify',
 #endif
 #if ASYNCIFY == 1
-        // dynCalls, Emscripten's table of the dynCall_* exports, through the public symbol that
-        // needs it: a library that names the internal one itself is warned of.
+        // dynCalls, Emscripten's internal table of the dynCall_* exports, which this library
+        // relies on: reached through the public $dynCallLegacy, which depends on it, as the
+        // Emscripten version the superproject pins (6.0.11) has it.
         '$dynCallLegacy',
 #endif
     ],
@@ -152,8 +153,9 @@ addToLibrary({
         '$webcppAsioEntryStacks',
 #if ASYNCIFY == 1
         '$Asyncify',
-        // dynCalls, Emscripten's table of the dynCall_* exports, through the public symbol that
-        // needs it: a library that names the internal one itself is warned of.
+        // dynCalls, Emscripten's internal table of the dynCall_* exports, which this library
+        // relies on: reached through the public $dynCallLegacy, which depends on it, as the
+        // Emscripten version the superproject pins (6.0.11) has it.
         '$dynCallLegacy',
 #endif
     ],
@@ -166,6 +168,11 @@ addToLibrary({
         // The dynCall_* exports, once the exports are assigned: by their names, or (names
         // minified) as the exports whose final functions dynCalls holds.
         if (state.dynCallExports === null) {
+            if (typeof dynCalls === 'undefined') {
+                throw new Error('webcpp::asio: this library relies on Emscripten\'s internal ' +
+                    'dynCalls table, validated with Emscripten 6.0.11, which this Emscripten ' +
+                    'does not have');
+            }
             const tabled = new Set(Object.values(dynCalls));
             state.dynCallExports = new Set();
             for (const exports of state.rawExports) {
