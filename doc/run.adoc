@@ -130,79 +130,81 @@ event, on the wrong stack. asio's bridge only posts. Nor does a program
 block the page's thread without suspending, in a busy loop or a blocking
 system call.
 
-*On emscripten, a run family call made while another
-runs, while the bridge delivers a browser event, or from an export while
-another of the module's entry stacks is suspended or runs below it, asserts
-and returns 0 having run nothing.* The io_context keeps a flag while one of
-its six members runs, and the bridge counts the deliveries in progress.
-The module's entry stacks (`main`, an export listed for suspension, a
-pthread's entry) share one {cpp} stack in linear memory, which neither JSPI
-nor Asyncify switches: an export listed for suspension whose run suspended
-while `main` is suspended would have its frames overwritten once `main`
-resumed first and unwound, and one called synchronously from JavaScript that
-a running `main` called would return its promise there and let `main` go
-on over its frames. asio's JavaScript library
-(`src/browser/entry_stacks.js`) keeps the module's suspended and running
-entry stacks under JSPI, counting the imports Emscripten makes suspending by
-Emscripten's own rule (those it marks asynchronous, `EM_ASYNC_JS` and the
-program's `-sJSPI_IMPORTS`), and under Asyncify reads Asyncify's own state
-and its stack of the module's exports called from JavaScript, so that such a
-call, on any io_context, is refused before it suspends. An export listed for suspension may call the run
-family after `main` returned, as it may wait for crypto's synchronous forms
-then. A call
-while either is set (a nested call from a handler, a `run` from a
-JavaScript event while `run` waits, a `run` from a registration's
-`deliver`) is a precondition violation, reported by `BOOST_ASSERT_MSG`,
-and with assertions off it is still refused. The run around a refused
-call goes on, still flagged. A handler's {cpp} exception that leaves `run`
-clears the flag on its way, so that the program's `restart(); run();`
-after its `catch` is no nested call. A JavaScript error is another matter
-(see <<asio-browser-errors,a JavaScript error out of a handler>>): where
-it skips destructors it leaves the flag set, as it leaves Boost's own
-state broken, and the context refuses every later call. Each member admits its call once, before any work, and then runs
-only private code or Boost's, never another member of the family, whose
-admission would refuse the call its caller flagged.
+*On emscripten, a run family call made while another runs, while the bridge
+delivers a browser event, or from an export while another of the module's
+entry stacks is suspended or runs below it, asserts and returns 0 having run
+nothing.* The io_context keeps a flag while one of its six members runs, and
+the bridge counts the deliveries in progress. The module's entry stacks
+(`main`, an export listed for suspension, a pthread's entry) share one {cpp}
+stack in linear memory, which neither JSPI nor Asyncify switches: an export
+listed for suspension whose run suspended while `main` is suspended would
+have its frames overwritten once `main` resumed first and unwound, and one
+called synchronously from JavaScript that a running `main` called would
+return its promise there and let `main` go on over its frames. asio's
+JavaScript library (`src/browser/entry_stacks.js`) keeps the module's
+suspended and running entry stacks under JSPI, counting the imports
+Emscripten makes suspending by Emscripten's own rule (those it marks
+asynchronous, `EM_ASYNC_JS` and the program's `-sJSPI_IMPORTS`), and under
+Asyncify reads Asyncify's own state and its stack of the module's exports
+called from JavaScript, so that such a call, on any io_context, is refused
+before it suspends. An export listed for suspension may call the run family
+after `main` returned, as it may wait for crypto's synchronous forms then. A
+call while either is set (a nested call from a handler, a `run` from a
+JavaScript event while `run` waits, a `run` from a registration's `deliver`)
+is a precondition violation, reported by `BOOST_ASSERT_MSG`, and with
+assertions off it is still refused. The run around a refused call goes on,
+still flagged. A handler's {cpp} exception that leaves `run` clears the flag
+on its way, so that the program's `restart(); run();` after its `catch` is
+no nested call. A JavaScript error is another matter (see
+<<asio-browser-errors,a JavaScript error out of a handler>>): where it skips
+destructors it leaves the flag set, as it leaves Boost's own state broken,
+and the context refuses every later call. Each member admits its call once,
+before any work, and then runs only private code or Boost's, never another
+member of the family, whose admission would refuse the call its caller
+flagged.
 
 Detection is of a call of this run family on the context whose flag or
-bridge is set. Six calls go undetected: under JSPI, a call from an export
-of the program's own that is not listed for suspension, called from
-JavaScript that `main` called, which nothing tells from `main` until its
-first suspension fails (under Asyncify the export's call is on Asyncify's
-stack of exports and refused); under JSPI on a worker, a call from an export
-listed for suspension, called synchronously from JavaScript that a pthread's
-entry called while nothing is suspended, since the runtime makes that entry
+bridge is set. Six calls go undetected: under JSPI, a call from an export of
+the program's own that is not listed for suspension, called from JavaScript
+that `main` called or from a JavaScript event after `main` returned, which
+nothing tells from a listed one until its first suspension fails with JSPI's
+`SuspendError` (under Asyncify the first is on Asyncify's stack of exports
+and refused); under JSPI on a worker, a call from an export listed for
+suspension, called synchronously from JavaScript that a pthread's entry
+called while nothing is suspended, since the runtime makes that entry
 promising itself and asio does not keep it (one called while the entry is
 suspended in an import is refused, and under Asyncify such a call is
 refused); under Asyncify, a call from a function that JavaScript called
 through a function pointer (embind's calls, a `dynCall`) while `main` or
 another export runs, since the `dynCall_*` exports such a call goes through
-also serve the `invoke_*` imports of JavaScript exception handling; a call through a reference to the shipped backend's base context,
-which reaches Boost's own `run`; `poll`, `poll_one` and `dispatch`, which
-are Boost's and no member of the run family, called from a JavaScript event;
-and a call on another io_context, whose flag and bridge are its own, from a
-handler or a delivery of this one (one from an export while `main` is
-suspended or runs below it is refused, as above).
+also serve the `invoke_*` imports of JavaScript exception handling; a call
+through a reference to the shipped backend's base context, which reaches
+Boost's own `run`; `poll`, `poll_one` and `dispatch`, which are Boost's and
+no member of the run family, called from a JavaScript event; and a call on
+another io_context, whose flag and bridge are its own, from a handler or a
+delivery of this one (one from an export while `main` is suspended or runs
+below it is refused, as above).
 
 _Held by_ `suspended_entry`, in each variant, with and without exceptions,
 with assertions counted and off: a `run` on another io_context from an
-export listed for suspension, called from a `setTimeout` while `main`
-waits in a `run` that wakes every millisecond; called synchronously from
+export listed for suspension, called from a `setTimeout` while `main` waits
+in a `run` that wakes every millisecond; called synchronously from
 JavaScript that a handler of the `run` of `main` calls; and, under JSPI,
 called from a `setTimeout` while `main` is suspended in an import the
 program lists in `-sJSPI_IMPORTS`. By `suspended_entry_worker`, with
 `threading=multi` under Node, with and without exceptions: under JSPI, the
 same export called from a `setTimeout` on a worker while the pthread's entry
 is suspended in such an import; under Asyncify, called through `ccall`
-synchronously from JavaScript that the pthread's entry calls. And by `detection`, in each variant, with and without exceptions, with
-an assertion handler counting the assertions and with assertions off: a
-nested `run_for`, `run_one` and the other timed forms nested one after
-another in a single `run`, a `run` from a JavaScript `setTimeout` while
-`run` waits, a `run` from a delivery while no `run` is active and a
-handler is ready, which it leaves for the next `run`, `run` again after a
-{cpp} exception left it, every timed form over several turns and on a
-timer alone with no assertion, and the `poll` of a context with no reactor
-from a handler. And by `flag_scope`, the flag's scope, which puts back the
-value it found.
+synchronously from JavaScript that the pthread's entry calls. And by
+`detection`, in each variant, with and without exceptions, with an assertion
+handler counting the assertions and with assertions off: a nested `run_for`,
+`run_one` and the other timed forms nested one after another in a single
+`run`, a `run` from a JavaScript `setTimeout` while `run` waits, a `run`
+from a delivery while no `run` is active and a handler is ready, which it
+leaves for the next `run`, `run` again after a {cpp} exception left it,
+every timed form over several turns and on a timer alone with no assertion,
+and the `poll` of a context with no reactor from a handler. And by
+`flag_scope`, the flag's scope, which puts back the value it found.
 
 A library never calls the run family: it is given an executor. webcpp's
 lint refuses a call of `run`, `run_one` or `run_for` on an `io_context`
