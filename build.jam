@@ -107,6 +107,7 @@ alias asio : : : : <include>include <library>/boost//headers
   <toolset>emscripten,<threading>multi:<linkflags>-Wl,--wrap=pthread_create
   <toolset>emscripten:<source>browser-src
   <toolset>emscripten:<linkflags>"--js-library \"$(ASIO_SOURCE_DIR)/browser/entry_stacks.js\""
+  <toolset>emscripten:<dependency>$(ASIO_SOURCE_DIR)/browser/entry_stacks.js
   <toolset>emscripten,<webcpp-suspend>jspi:<linkflags>-sJSPI
   <toolset>emscripten,<webcpp-suspend>asyncify:<linkflags>-sASYNCIFY
   <conditional>@asyncify-stack
