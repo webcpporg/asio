@@ -36,6 +36,13 @@ emscripten::EM_VAL webcpp_asio_string(const char* data, std::size_t size)
     EM_IMPORT(webcpp_asio_string);
 /** Reports error, a handle the caller keeps, to the page (reportError). */
 void webcpp_asio_report(emscripten::EM_VAL error) EM_IMPORT(webcpp_asio_report);
+/**
+ 1 where the run family's entry stack is alone: no other of the module's entry stacks is suspended
+ or runs below it, else 0.
+
+ Tip: src/browser/entry_stacks.js defines it, a JavaScript library /webcpp/asio//asio links.
+*/
+int webcpp_asio_entry_stack_alone() EM_IMPORT(webcpp_asio_entry_stack_alone);
 
 /**
  Delivers event, a handle the caller keeps and frees, to the registration key of bridge.

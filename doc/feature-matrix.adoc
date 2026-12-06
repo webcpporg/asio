@@ -143,6 +143,7 @@ four columns, linked for the browser without Node's raw-filesystem option.
 | Feature | JSPI / EH on | JSPI / EH off | Asyncify / EH on | Asyncify / EH off
 | Context, run/poll family, posting and timers | T | T | T | T
 | Bounded turns and explicit browser yield | T | T | T | T
+| Run refused from an export while `main` is suspended | T | T | T | T
 | Context and associated-handler allocation routing | T | T | T | T
 | JavaScript Promise operations and event bridge | T | T | T | T
 | Promise/event cancellation | T | T | T | T
@@ -166,7 +167,10 @@ required semantics. This is not raw browser TCP/UDP access. Browser HTTPS or
 WSS capabilities do not by themselves supply an Asio/OpenSSL stream adapter.
 The SSL settings record does not encrypt data. See <<asio-sockets>>.
 
-The run family must execute on a stack configured for suspension. A browser
+The run family must execute on a stack configured for suspension, alone on
+the module's one {cpp} stack: a call from an export listed for suspension
+while `main` is suspended, or from JavaScript a running `main` called (JSPI),
+is refused (`suspended_entry`, see <<asio-run-callers>>). A browser
 yield gives the host an opportunity to run; it does not guarantee a timer
 deadline or a rendered frame. EH on uses Wasm exceptions with JSPI and the
 configured JavaScript exception mechanism with Asyncify.

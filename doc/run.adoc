@@ -131,9 +131,22 @@ block the page's thread without suspending, in a busy loop or a blocking
 system call.
 
 *On emscripten, a run family call made while another
-runs, or while the bridge delivers a browser event, asserts and returns 0
-having run nothing.* The io_context keeps a flag while one of its six
-members runs, and the bridge counts the deliveries in progress. A call
+runs, while the bridge delivers a browser event, or from an export while
+another of the module's entry stacks is suspended or runs below it, asserts
+and returns 0 having run nothing.* The io_context keeps a flag while one of
+its six members runs, and the bridge counts the deliveries in progress.
+The module's entry stacks (`main`, an export listed for suspension, a
+pthread's entry) share one {cpp} stack in linear memory, which neither JSPI
+nor Asyncify switches: an export listed for suspension whose run suspended
+while `main` is suspended would have its frames overwritten once `main`
+resumed first and unwound, and one called synchronously from JavaScript that
+a running `main` called would return its promise there and let `main` go
+on over its frames. asio's JavaScript library
+(`src/browser/entry_stacks.js`) keeps the module's suspended and running
+entry stacks, under JSPI, and reads Asyncify's own state, so that such a
+call, on any io_context, is refused before it suspends. An export listed for
+suspension may call the run family once `main` returned, as it may wait
+for crypto's synchronous forms then. A call
 while either is set (a nested call from a handler, a `run` from a
 JavaScript event while `run` waits, a `run` from a registration's
 `deliver`) is a precondition violation, reported by `BOOST_ASSERT_MSG`,
@@ -154,9 +167,15 @@ program's own that is not listed for suspension, which nothing tells from
 own `run`; `poll`, `poll_one` and `dispatch`, which are Boost's and no
 member of the run family, called from a JavaScript event; and a call on
 another io_context, whose flag and bridge are its own, from a handler or
-a delivery of this one.
+a delivery of this one (one from an export while `main` is suspended or runs
+below it is refused, as above).
 
-_Held by_ `detection`, in each variant, with and without exceptions, with
+_Held by_ `suspended_entry`, in each variant, with and without exceptions,
+with assertions counted and off: a `run` on another io_context from an
+export listed for suspension, called from a `setTimeout` while `main`
+waits in a `run` that wakes every millisecond, and, under JSPI, called
+synchronously from JavaScript that a handler of the `run` of `main` calls.
+And by `detection`, in each variant, with and without exceptions, with
 an assertion handler counting the assertions and with assertions off: a
 nested `run_for`, `run_one` and the other timed forms nested one after
 another in a single `run`, a `run` from a JavaScript `setTimeout` while

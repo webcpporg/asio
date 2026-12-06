@@ -133,8 +133,9 @@ public:
     // bugprone-derived-method-shadowing-base-method.
     //
     // Each of the six is called on a suspension-enabled entry stack alone: one called while another
-    // runs, from a handler or from a JavaScript event while run waits, or while the bridge delivers
-    // an event, asserts and returns 0 having run nothing. Each admits once, first, and then calls
+    // runs, from a handler or from a JavaScript event while run waits, while the bridge delivers
+    // an event, or from an export while main or another export is suspended or runs below it,
+    // asserts and returns 0 having run nothing. Each admits once, first, and then calls
     // only private code that admits nothing (run_until_unchecked, compose, drain) or Boost's own,
     // never another public member, whose admission would refuse the call its caller flagged.
 
@@ -241,7 +242,8 @@ public:
 
 private:
     /**
-     Whether a run family call may start: refused while another runs or the bridge delivers.
+     Whether a run family call may start: refused while another runs or the bridge delivers, and
+     while another of the module's entry stacks is suspended or runs below this one.
 
      Tip: not noexcept, since whether the bridge delivers is read from JavaScript.
     */
@@ -260,7 +262,15 @@ private:
         BOOST_ASSERT_MSG(allowed,
                          "webcpp::asio: the run family is called on its entry stack alone, "
                          "never from a handler or a browser event");
-        return allowed;
+        if (!allowed) {
+            return false;
+        }
+        const bool alone = webcpp_asio_entry_stack_alone() != 0;
+        BOOST_ASSERT_MSG(alone,
+                         "webcpp::asio: the run family is never called from an export while main "
+                         "or another export is suspended or runs below it, on the one stack they "
+                         "share");
+        return alone;
     }
 
     /** What run_until and run_for run: the composition until abs_time. */

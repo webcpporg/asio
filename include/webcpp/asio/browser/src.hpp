@@ -20,7 +20,8 @@
  and the export the bridge's functions deliver through.
 
  Tip: /webcpp/asio//asio links it into every program on emscripten, through
- src/browser_src.cpp; a program built otherwise includes it in exactly one source file.
+ src/browser_src.cpp, with the JavaScript library src/browser/entry_stacks.js; a program built
+ otherwise includes it in exactly one source file and links that library with --js-library.
 */
 #include <webcpp/asio/browser/bridge.hpp>
 #include <webcpp/asio/detail/browser_imports.hpp>

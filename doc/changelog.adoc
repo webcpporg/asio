@@ -15,15 +15,15 @@ Changes prepared for the first WebCPP release.
 
 // tag::unreleased[]
 * *Breaking change:* Changed a page's resolver results into webcpp's own, holding their one entry in place and allocating nothing; a host over 254 bytes reports `host_not_found`.
-* Fixed three diagnostic tests whose expected error clang's `-verify` never read, so they checked nothing.
 * *Breaking change:* Removed `/webcpp/asio//cobalt` and `cobalt_ssl`; link `/webcpp/cobalt//cobalt` or `cobalt_ssl`.
+* Fixed browser runs from a suspendable export while another entry stack is suspended or runs below it: they are refused instead of corrupting memory.
 * Fixed browser waits so worker proxy messages and a worker's own Promises complete.
-* Fixed browser and WASIp2 timer test dependencies and the unbounded backend control.
-* Improved exception analysis of system executor initialization without changing fatal behavior.
+* Fixed browser turn budgets across timer waits so worker proxy messages can run.
 * Fixed posted completions after JavaScript reentry with concurrency hint one.
-* Added current example coverage and Release performance, memory and yield measurements.
-* Updated the guides and Asyncify stack measurements for release builds linked at `-O3`.
+* Fixed browser and WASIp2 timer test dependencies and the unbounded backend control.
+* Fixed three diagnostic tests whose expected error clang's `-verify` never read, so they checked nothing.
 * Changed make_tls_client_context to `+[[nodiscard]]+`, so a dropped context or its error is diagnosed.
+* Updated the guides, example coverage and the Release performance, memory, yield and Asyncify stack measurements, for release builds linked at `-O3`.
 // end::unreleased[]
 
 [#asio-changelog-0-1-0]
