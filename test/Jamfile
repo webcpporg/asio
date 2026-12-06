@@ -102,6 +102,17 @@ for local test in $(browser-tests)
     .asyncify += $(test)_asyncify $(test)_asyncify_no_exceptions ;
 }
 
+# The same tests built for threads, on the main thread under node: the lane
+# browser-threads, which the CI runs with threading=multi
+# (tools/ci/matrix.py, OWN_LANE_OPTIONS).
+local browser-threads ;
+for local test in $(browser-tests)
+{
+    browser-threads += $(test) $(test)_no_exceptions $(test)_asyncify
+      $(test)_asyncify_no_exceptions ;
+}
+webcpp.lane browser-threads : $(browser-threads) : emscripten ;
+
 # The bridge's JavaScript calls native stack helpers that a release link, at
 # -O3, drops unless asio exports them (build.jam). A debug link, at -O0,
 # keeps more of the runtime, which can hide a missing one, and the emscripten

@@ -196,10 +196,10 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 | Raw pthread return value after an async suspension, without asio | T | T | X | X
 |===
 
-The worker Promise and rejected-wait and return-value rows also pass under Node
-(`worker_promises`, `worker_poll_failure`, `worker_return`). The suite row
-builds the S tests with `threading=multi` and runs them under Node on the main
-thread; it is not evidence that each of them runs on a worker.
+The worker Promise, rejected-wait and return-value rows also pass under Node
+(`worker_promises`, `worker_poll_failure`, `worker_return`). The suite row is
+the lane `browser-threads`: the S tests built with `threading=multi`, run under
+Node on the main thread; it is not evidence that each of them runs on a worker.
 A program that links asio with `threading=multi` starts every thread through
 asio's `pthread_create` wrapper, which ends the thread with its entry's value
 through `pthread_exit`, so the value survives the suspension of a worker's wait
@@ -609,7 +609,7 @@ timer progress, cancellation and two-runner ownership
 | Browser M contexts and main-thread handoff
 | `test/browser//browser-workers`, both suspensions and EH settings;
 `worker_promises`, `worker_poll_failure`, `worker_return` and their variants
-under Node; the S browser tests built with `threading=multi`;
+under Node; the lane `browser-threads`;
 `test/browser/probes/pthread_return.cpp` is the separate SDK counterexample
 | P2 Cobalt/TLS
 | `test/wasip2_tls_cobalt` and its `wasip2-tls` lane in both EH profiles
