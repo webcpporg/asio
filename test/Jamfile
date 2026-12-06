@@ -302,14 +302,22 @@ webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.
 
 # Under JSPI, a pthread's entry suspended in an import the program lists for
 # suspension (-sJSPI_IMPORTS) refuses a run from an export listed for
-# suspension that its worker's event calls, with and without exceptions.
+# suspension that its worker's event calls; under Asyncify, the export called
+# through ccall from JavaScript the entry calls is refused; with and without
+# exceptions.
 for local handling in on off
 {
+    local requirements = $(worker-promises) <exception-handling>$(handling)
+      <define>BOOST_ENABLE_ASSERT_HANDLER
+      <webcpp-suspend>jspi:<linkflags>-sJSPI_EXPORTS=test_listed_run
+      <webcpp-suspend>jspi:<linkflags>-sJSPI_IMPORTS=test_wait_listed
+      <webcpp-suspend>asyncify:<linkflags>-sEXPORTED_RUNTIME_METHODS=ccall ;
     webcpp.run suspended_entry_worker_exceptions_$(handling)
+      : browser/suspended_entry_worker_program.cpp : $(requirements) : emscripten ;
+    webcpp.run suspended_entry_worker_asyncify_exceptions_$(handling)
       : browser/suspended_entry_worker_program.cpp
-      : $(worker-promises) <exception-handling>$(handling) <define>BOOST_ENABLE_ASSERT_HANDLER
-        <linkflags>-sJSPI_EXPORTS=test_listed_run <linkflags>-sJSPI_IMPORTS=test_wait_listed
-      : emscripten ;
+      : $(requirements) <webcpp-suspend>asyncify : emscripten ;
+    .asyncify += suspended_entry_worker_asyncify_exceptions_$(handling) ;
 }
 
 # A worker's wait that the main thread's poll rejects returns an error to the

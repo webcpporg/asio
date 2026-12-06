@@ -4,13 +4,18 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// Under JSPI, on a worker: a pthread's entry suspended in an import the program lists for
-// suspension itself (-sJSPI_IMPORTS), which Emscripten makes suspending as it makes its own, while
-// a setTimeout of that worker calls an export listed for suspension (doc: #asio-run-callers). The
-// runtime makes a pthread's entry promising itself, so asio keeps no activation of it: only the
-// suspension it counts refuses the export's run, which would otherwise let the entry resume first
-// over the export's frames. The refused call asserts (the program's assertion handler counts it)
-// and returns 0 having run nothing, and the export's own frame is intact after it.
+// On a worker (doc: #asio-run-callers):
+// - under JSPI, a pthread's entry suspended in an import the program lists for suspension itself
+//   (-sJSPI_IMPORTS), which Emscripten makes suspending as it makes its own, while a setTimeout of
+//   that worker calls an export listed for suspension. The runtime makes a pthread's entry
+//   promising itself, so asio keeps no activation of it: only the suspension it counts refuses the
+//   export's run, which would otherwise let the entry resume first over the export's frames;
+// - under Asyncify, the export called through ccall with {async: true} synchronously from
+//   JavaScript that the pthread's entry calls, whose suspension would unwind through that
+//   JavaScript into the entry: Asyncify's stack of exports holds the entry, which the runtime
+//   calls through a dynCall_* export, below the export's call.
+// The refused call asserts (the program's assertion handler counts it) and returns 0 having run
+// nothing, and the export's own frame is intact after it.
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/steady_timer.hpp>
 #include <webcpp/test/exit_status.hpp>
@@ -93,6 +98,11 @@ EM_JS(void, test_wait_listed, (), {
     });
 });
 
+// The listed export called through ccall with {async: true}, synchronously (Asyncify).
+EM_JS(void, test_call_listed, (), {
+    Module['ccall']('test_listed_run', null, [], [], {async: true});
+});
+
 EM_ASYNC_JS(void, wait_worker, (const void* done), {
     const deadline = performance.now() + 5000;
     while (!Atomics.load(HEAP32, done >>> 2)) {
@@ -106,7 +116,11 @@ EM_ASYNC_JS(void, wait_worker, (const void* done), {
 namespace {
 
 void* worker_entry(void* /*argument*/) {
-    test_wait_listed();
+    if (emscripten_has_asyncify() == 2) {
+        test_wait_listed();
+    } else {
+        test_call_listed();
+    }
     seen.done.store(1);
     return nullptr;
 }
