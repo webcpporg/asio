@@ -254,6 +254,18 @@ webcpp.run worker_promises_asyncify_no_exceptions : browser/worker_promise_progr
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_promises_asyncify worker_promises_asyncify_no_exceptions ;
 
+# A pthread entry whose io_context waits returns its own value to
+# pthread_join, on both variants.
+webcpp.run worker_return : browser/worker_return_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_return_no_exceptions : browser/worker_return_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_return_asyncify : browser/worker_return_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_return_asyncify worker_return_asyncify_no_exceptions ;
+
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 
 webcpp.run ssl : ssl_test.cpp : <library>/webcpp/asio//openssl-tests

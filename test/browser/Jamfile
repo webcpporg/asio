@@ -72,8 +72,14 @@ webcpp.drive browser_worker_promises : worker_promise_program.cpp
     <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
   : run.mjs : --mode workers ;
 
+# A pthread entry whose io_context waits returns its own value to pthread_join.
+webcpp.drive browser_worker_return : worker_return_program.cpp
+  : <threading>multi <webcpp-drive-timeout>60 <library>/webcpp/asio//asio
+    <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
+  : run.mjs : --mode workers ;
+
 webcpp.lane browser-workers : browser_workers browser_worker_affinity
-  browser_worker_main browser_worker_promises : emscripten ;
+  browser_worker_main browser_worker_promises browser_worker_return : emscripten ;
 
 for local mode in hint_one hint_one_allocator
 {
