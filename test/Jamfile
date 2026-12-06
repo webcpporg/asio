@@ -300,6 +300,14 @@ webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_return_asyncify worker_return_asyncify_no_exceptions ;
 
+# Under Asyncify, another module's exports instrumented after the program's, as
+# a side module's are, leave the refusal reading the program's own dynCall_*
+# exports: a run inside a try block, whose JavaScript exception handling calls
+# them, runs.
+webcpp.run side_exports_asyncify : side_exports_test.cpp
+  : <webcpp-suspend>asyncify <define>BOOST_ENABLE_ASSERT_HANDLER : emscripten ;
+.asyncify += side_exports_asyncify ;
+
 # Threads whose entries return at once, joined and their memory overwritten by
 # main, in both variants: nothing of the runtime reads a thread's stack after
 # its joiner may have freed it.
