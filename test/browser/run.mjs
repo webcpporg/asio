@@ -269,7 +269,7 @@ try {
                         !program.includes('move_failure')) {
                         const worker = !program.includes('_main-') && !program.includes('hint_one')
                         assert.ok(report.polls.some(poll => poll.worker === worker && poll.timeout > 0),
-                            `missing ${worker ? 'original worker proxy' : 'main adapter'} wait: ${JSON.stringify(report.polls)}`)
+                            `missing ${worker ? 'worker adapter' : 'main adapter'} wait: ${JSON.stringify(report.polls)}`)
                     }
                     console.log(`workers ${variant}: ${program} completed with status 0`)
                     for (const warning of report.warnings) console.log(`SDK notice: ${warning}`)

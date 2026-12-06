@@ -189,10 +189,14 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 | Cleanup when moving a handler throws | T | N/A | T | N/A
 | Reject running a context from a different thread | T | T | T | T
 | Multiple simultaneous runners of one browser context | X | X | X | X
-| Complete S scheduling, transport and Promise suite under M | U | U | U | U
+| Worker context awaiting a Promise its own JavaScript settles (macrotask, `crypto.subtle`) | T | T | T | T
+| Complete S scheduling, transport and Promise suite under M, on the main thread (Node) | T | T | T | T
 | Raw pthread return value after an async suspension | T | T | X | X
 |===
 
+The worker Promise row also passes under Node (`worker_promises`). The suite row
+builds the S tests with `threading=multi` and runs them under Node on the main
+thread; it is not evidence that each of them runs on a worker.
 The last row is a dependency-only witness. A suspended pthread returning pointer
 value 42 joins with zero under the pinned Asyncify SDK. The versioned probe fails
 that assertion; void-return workers with explicit result storage pass in both
@@ -600,6 +604,8 @@ with `threading=multi` and both EH settings
 timer progress, cancellation and two-runner ownership
 | Browser M contexts and main-thread handoff
 | `test/browser//browser-workers`, both suspensions and EH settings;
+`worker_promises` and its three variants under Node; the S browser tests built
+with `threading=multi`;
 `test/browser/probes/pthread_return.cpp` is the separate SDK counterexample
 | P2 Cobalt/TLS
 | `test/wasip2_tls_cobalt` and its `wasip2-tls` lane in both EH profiles

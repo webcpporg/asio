@@ -59,8 +59,14 @@ Select `threading=multi` together with either suspension variant and exception
 setting. The public target supplies `-pthread` through the toolset and the
 threaded main-poll adapter. It does not move `main` to a worker automatically.
 The M-only `-Wl,--wrap=__syscall_poll` adapter uses the pinned SDK's async poll
-on the actual browser main thread; worker waits retain the SDK proxy route.
-This private SDK boundary must be rechecked when Emscripten is upgraded.
+on the actual browser main thread. A worker's wait goes to the same async poll
+on the main thread, where the descriptors are, through a proxied task the main
+thread finishes when the wait ends; meanwhile the worker suspends, so its own
+event loop runs and a Promise that the worker's JavaScript settles, through a
+`setTimeout`, a message or `crypto.subtle`, completes its operation. The SDK's
+own route blocks the worker in that wait. A zero-timeout worker poll keeps the
+SDK's route. This private SDK boundary must be rechecked when Emscripten is
+upgraded.
 
 A browser `io_context` must run on the thread that constructed it. Other
 threads may `post` ordinary {cpp} work to its executor. One context does not
@@ -105,7 +111,8 @@ b2 libs/asio/test/browser//browser-workers toolset=emscripten \
 
 Repeat with `webcpp-suspend=asyncify` and `exception-handling=off` for the
 other profiles. The driver tests actual main/worker wakeup, DOM handoff,
-cancellation, allocator routing, queued shutdown and Cobalt thread completion.
+cancellation, allocator routing, queued shutdown, Promises a worker's own
+JavaScript settles and Cobalt thread completion.
 The exact coverage appears in <<asio-feature-browser-workers>>.
 
 ==== Pinned Asyncify pthread return-value limit

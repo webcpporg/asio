@@ -29,6 +29,7 @@
 #include <emscripten/emscripten.h>
 #include <emscripten/val.h>
 #ifdef __EMSCRIPTEN_PTHREADS__
+#include <emscripten/proxying.h>
 #include <emscripten/threading.h>
 #endif
 
@@ -41,15 +42,112 @@
 EM_JS_DEPS(webcpp_asio, "$Emval,_emval_decref,$stackSave,$stackRestore,$UTF8ToString,$ExitStatus");
 
 #ifdef __EMSCRIPTEN_PTHREADS__
-// Emscripten 6.0.11 routes worker poll through its main-thread proxy, but main-runtime
-// poll takes the synchronous path even in a suspending entry stack. Reuse its own
-// descriptor wait queues there; keep worker calls on the original proxy path.
+// Emscripten 6.0.11 takes poll's synchronous path on the main runtime thread, even in a
+// suspending entry stack, and on a worker proxies it to the main thread and blocks the worker
+// until it returns: the worker's own event loop then runs no macrotask while its io_context
+// waits, so a promise that a setTimeout or crypto.subtle settles on the worker never completes
+// (test/browser/worker_promise_program.cpp). Both waits go to the SDK's own descriptor wait
+// queues, on the main thread where the descriptors are: the main thread's directly, a worker's
+// through a proxied task that the main thread finishes when the wait ends, while the worker
+// suspends and its event loop runs.
 EM_JS_DEPS(webcpp_asio_threaded_poll, "$doPollAsync");
 // clang-format off
 EM_ASYNC_JS(int, webcpp_asio_main_poll, (void* descriptors, unsigned count, int timeout), {
     return await doPollAsync(descriptors, count, timeout);
 });
 // clang-format on
+
+namespace webcpp::asio::detail {
+
+/** A worker's poll, which the main thread waits for: its arguments, result and resumption. */
+struct worker_poll {
+    /** The descriptors, in the worker's memory, which the main thread shares. */
+    void* descriptors = nullptr;
+    /** How many descriptors. */
+    unsigned count = 0;
+    /** How long to wait, in milliseconds; negative for no limit. */
+    int timeout = 0;
+    /** The ready count, or a negated error, once the wait ends. */
+    int result = 0;
+    /** The task the main thread finishes when the wait ends. */
+    em_proxying_ctx* task = nullptr;
+    /** The worker's JavaScript function that resumes its suspended poll. */
+    emscripten::EM_VAL resume = nullptr;
+};
+
+}  // namespace webcpp::asio::detail
+
+// clang-format off
+// On the main thread: waits for the worker's descriptors and finishes its task with the count.
+EM_JS(void, webcpp_asio_wait_for_worker, (void* poll, void* descriptors, unsigned count, int timeout), {
+    doPollAsync(descriptors, count, timeout).then(ready => {
+        if (!ABORT) {
+            _webcpp_asio_worker_waited(poll, ready);
+        }
+    });
+});
+
+// On the worker: proxies the wait and suspends until resume is called; 0, at once, if the wait
+// could not be proxied.
+EM_ASYNC_JS(int, webcpp_asio_worker_poll, (void* poll, emscripten::EM_VAL* resume), {
+    return await new Promise(resolve => {
+        HEAPU32[resume >>> 2] = Emval.toHandle(() => resolve(1));
+        if (!_webcpp_asio_worker_wait(poll)) {
+            __emval_decref(HEAPU32[resume >>> 2]);
+            resolve(0);
+        }
+    });
+});
+
+// On the worker: resumes its suspended poll, and frees the function's handle.
+EM_JS(void, webcpp_asio_worker_resume, (emscripten::EM_VAL resume), {
+    const resolve = Emval.toValue(resume);
+    __emval_decref(resume);
+    resolve();
+});
+// clang-format on
+
+namespace webcpp::asio::detail {
+
+/** On the main thread: starts the wait of the worker's poll at pointer. */
+inline void wait_for_worker(em_proxying_ctx* task, void* pointer) {
+    auto& poll = *static_cast<worker_poll*>(pointer);
+    poll.task = task;
+    webcpp_asio_wait_for_worker(pointer, poll.descriptors, poll.count, poll.timeout);
+}
+
+/** On the worker, once the main thread finished the wait: resumes the poll. */
+inline void worker_waited(void* pointer) {
+    webcpp_asio_worker_resume(static_cast<worker_poll*>(pointer)->resume);
+}
+
+/** On the worker, if the main thread ended first: resumes the poll, which reports nothing. */
+inline void worker_wait_cancelled(void* pointer) {
+    auto& poll = *static_cast<worker_poll*>(pointer);
+    poll.result = 0;
+    webcpp_asio_worker_resume(poll.resume);
+}
+
+}  // namespace webcpp::asio::detail
+
+/** Proxies the wait of the worker's poll to the main thread; 0 if it could not. */
+// NOLINTNEXTLINE(misc-definitions-in-headers)
+extern "C" EMSCRIPTEN_KEEPALIVE int webcpp_asio_worker_wait(void* poll) {
+    return emscripten_proxy_callback_with_ctx(
+               emscripten_proxy_get_system_queue(), emscripten_main_runtime_thread_id(),
+               webcpp::asio::detail::wait_for_worker, webcpp::asio::detail::worker_waited,
+               webcpp::asio::detail::worker_wait_cancelled, poll)
+               ? 1
+               : 0;
+}
+
+/** Ends the main thread's wait for the worker's poll with ready. */
+// NOLINTNEXTLINE(misc-definitions-in-headers)
+extern "C" EMSCRIPTEN_KEEPALIVE void webcpp_asio_worker_waited(void* pointer, int ready) {
+    auto& poll = *static_cast<webcpp::asio::detail::worker_poll*>(pointer);
+    poll.result = ready;
+    emscripten_proxy_finish(poll.task);
+}
 
 // The linker reserves this spelling for its wrapped syscall import.
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
@@ -64,7 +162,18 @@ extern "C" int __wrap___syscall_poll(void* descriptors, unsigned count, int time
     if (emscripten_is_main_runtime_thread()) {
         return webcpp_asio_main_poll(descriptors, count, timeout);
     }
-    return __real___syscall_poll(descriptors, count, timeout);
+    if (timeout == 0) {
+        return __real___syscall_poll(descriptors, count, timeout);
+    }
+    webcpp::asio::detail::worker_poll poll{
+        .descriptors = descriptors,
+        .count = count,
+        .timeout = timeout,
+    };
+    if (webcpp_asio_worker_poll(&poll, &poll.resume) == 0) {
+        return __real___syscall_poll(descriptors, count, timeout);
+    }
+    return poll.result;
 }
 #endif
 
