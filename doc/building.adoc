@@ -90,9 +90,12 @@ waits again. A worker's wait therefore needs a suspendable stack, as the run
 family's turn-budget yield already does: `io_context::run` on a pthread has one,
 but a raw `poll()` with a timeout from a proxied task or a JavaScript callback
 that re-enters WebAssembly on a worker traps. The M-only
-`-Wl,--wrap=pthread_create` starts every thread through asio, which ends it
-with its entry's value through `pthread_exit`, so that the value survives the
-suspension under Asyncify (see the limit below). This private SDK boundary must
+`-Wl,--wrap=pthread_create` starts every thread through asio, which under
+Asyncify ends it with its entry's value through `pthread_exit`, so that the
+value survives the suspension (see the limit below). Under JSPI, which keeps
+the value, the entry returns it: a thread ended inside its entry's activation
+would be joined, and its stack freed, before the runtime checks that stack in
+a debug build (`thread_exit`). This private SDK boundary must
 be rechecked when Emscripten is upgraded.
 
 On Emscripten, in both threading modes, `src/browser/entry_stacks.js`, linked

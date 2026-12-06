@@ -204,17 +204,26 @@ struct thread_start {
 };
 
 /**
- Runs the program's entry and ends the thread with its value through pthread_exit.
+ Runs the program's entry and ends the thread with its value: under Asyncify through
+ pthread_exit, under JSPI by returning it.
 
  Tip: a worker whose io_context waits suspends (above), and under Asyncify Emscripten 6.0.11
  loses the value an entry returns after a suspension (test/browser/probes/pthread_return.cpp);
  pthread_exit hands the value over in WebAssembly, as returning it does on every other target.
+ JSPI keeps the value, and there a thread ended by pthread_exit inside its entry's promising
+ activation is joined, and its stack freed, before the runtime checks that stack's cookie, which
+ a debug build then reads from memory the joiner may have reused
+ (test/browser/thread_exit_program.cpp).
 */
 inline void* start_thread(void* pointer) {
     std::unique_ptr<thread_start> owned(static_cast<thread_start*>(pointer));
     thread_start const start = *owned;
     owned.reset();  // pthread_exit runs no destructor of this frame.
-    pthread_exit(start.entry(start.argument));
+    void* const value = start.entry(start.argument);
+    if (emscripten_has_asyncify() == 2) {
+        return value;
+    }
+    pthread_exit(value);
 }
 
 }  // namespace webcpp::asio::detail

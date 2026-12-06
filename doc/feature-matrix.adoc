@@ -205,9 +205,10 @@ The worker Promise, rejected-wait and return-value rows also pass under Node
 the lane `browser-threads`: the S tests built with `threading=multi`, run under
 Node on the main thread; it is not evidence that each of them runs on a worker.
 A program that links asio with `threading=multi` starts every thread through
-asio's `pthread_create` wrapper, which ends the thread with its entry's value
-through `pthread_exit`, so the value survives the suspension of a worker's wait
-in both variants. The last row is a dependency-only witness, built without
+asio's `pthread_create` wrapper, which under Asyncify ends the thread with its
+entry's value through `pthread_exit`, and under JSPI returns it, so the value
+survives the suspension of a worker's wait in both variants (`thread_exit`
+checks that nothing reads a joined thread's stack). The last row is a dependency-only witness, built without
 asio: a suspended pthread returning pointer value 42 joins with zero under the
 pinned Asyncify SDK, and the versioned probe fails that assertion.
 
