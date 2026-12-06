@@ -24,6 +24,10 @@
 // unless another activation is suspended or runs below the current one. A pthread's entry, which
 // the runtime makes promising itself, is not kept: its stack is alone while nothing is suspended.
 //
+// The imports counted are those Emscripten makes suspending, by its own predicate: those it marks
+// asynchronous, and those whose names match ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS (EM_ASYNC_JS's
+// __asyncjs__ and the program's own -sJSPI_IMPORTS), the pattern built from the same setting.
+//
 // Under Asyncify the stack is alone while nothing sleeps (Asyncify.currData).
 //
 // The library object is named, never `this`: Closure Compiler turns its methods into free
@@ -69,14 +73,18 @@ addToLibrary({
                     return result.finally(() => remove(activation));
                 };
             };
-            // The imports Emscripten makes suspending: those it marks asynchronous and those of
-            // EM_ASYNC_JS. Each is wrapped in place, before Emscripten wraps it, so that crypto's
-            // own bookkeeping still finds it among the module's imports.
+            // The imports Emscripten makes suspending, by the predicate of its own
+            // instrumentWasmImports, each wrapped in place, before Emscripten wraps it, so that
+            // crypto's own bookkeeping still finds it among the module's imports.
+            const importPattern = {{{
+                new RegExp(`^(${ASYNCIFY_IMPORTS_EXCEPT_JS_LIBS.map((x) => x.split('.')[1])
+                    .join('|').replace(/\*/g, '.*')})$`)
+            }}};
             const instrumentWasmImports = Asyncify.instrumentWasmImports;
             Asyncify.instrumentWasmImports = (imports) => {
                 for (const [name, original] of Object.entries(imports)) {
                     if (typeof original !== 'function' ||
-                        !(original.isAsync || /^__asyncjs__/.test(name))) {
+                        !(original.isAsync || importPattern.test(name))) {
                         continue;
                     }
                     const counted = (...parameters) => {
@@ -94,6 +102,8 @@ addToLibrary({
                         });
                     };
                     counted.isAsync = original.isAsync;
+                    // The dynamic linker reads a function's signature from it.
+                    counted.sig = original.sig;
                     imports[name] = counted;
                 }
                 return instrumentWasmImports(imports);
