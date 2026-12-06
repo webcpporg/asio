@@ -158,6 +158,28 @@ for local suspend in jspi asyncify
     }
 }
 
+# The run family refuses a call from an export listed for suspension while
+# another of the module's entry stacks is suspended or runs below it, on both
+# variants, with and without exceptions, with assertions on and off.
+for local suspend in jspi asyncify
+{
+    for local handling in on off
+    {
+        local name = suspended_entry_$(suspend)_exceptions_$(handling) ;
+        local requirements = <webcpp-suspend>$(suspend) <exception-handling>$(handling)
+          <webcpp-suspend>jspi:<linkflags>-sJSPI_EXPORTS=test_listed_run
+          <webcpp-suspend>asyncify:<linkflags>-sEXPORTED_RUNTIME_METHODS=ccall ;
+        webcpp.run $(name) : suspended_entry_test.cpp
+          : <define>BOOST_ENABLE_ASSERT_HANDLER $(requirements) : emscripten ;
+        webcpp.run $(name)_disabled : suspended_entry_test.cpp
+          : <define>BOOST_DISABLE_ASSERTS $(requirements) : emscripten ;
+        if $(suspend) = asyncify
+        {
+            .asyncify += $(name) $(name)_disabled ;
+        }
+    }
+}
+
 # The run family keeps Boost's meaning natively too, where it is Boost's own.
 webcpp.run run_family_native : run_family_test.cpp : : native ;
 webcpp.run timers_native : timers_test.cpp : <library>/webcpp/beast//beast : native ;
