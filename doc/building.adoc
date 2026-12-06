@@ -49,6 +49,25 @@ The bridge's JavaScript uses `stackSave` and `stackRestore`. On Emscripten
 including in optimized JSPI builds. A build outside b2 must keep the same
 link flags shown above.
 
+A build outside b2 also links asio's JavaScript library,
+`src/browser/entry_stacks.js`, with `--js-library` (`sources.json` lists it
+as the Emscripten profile's `js_library`); without it the link fails on the
+undefined symbol `webcpp_asio_entry_stack_alone`. With `threading=multi` it
+also passes `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create` on
+the link, which select asio's adapters (see <<asio-building-workers>>):
+
+[source,bash]
+----
+em++ app.o browser_src.o -sJSPI -lembind \
+  -Wl,--export=emscripten_stack_get_current \
+  -Wl,--export=_emscripten_stack_restore \
+  --js-library libs/asio/src/browser/entry_stacks.js -o app.js
+----
+
+For the Asyncify variant, replace `-sJSPI` with the Asyncify flags shown
+above. With `threading=multi`, compile and link with `-pthread` and add the two
+`--wrap` flags to the link.
+
 For direct compilation or another build system, see <<asio-distribution>> for
 the source inventory, SDK verification and external consumer recipe.
 

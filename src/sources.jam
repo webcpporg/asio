@@ -8,3 +8,4 @@ ASIO_NATIVE_RUNTIME =  ;
 ASIO_WASIP2_RUNTIME = wasip2/pollable.cpp ;
 ASIO_WASIP3_RUNTIME = wasip3/waitable.cpp ;
 ASIO_EMSCRIPTEN_RUNTIME = browser_src.cpp ;
+ASIO_EMSCRIPTEN_JS_LIBRARY = browser/entry_stacks.js ;
