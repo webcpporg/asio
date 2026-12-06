@@ -53,7 +53,9 @@ addToLibrary({
         '$Asyncify',
 #endif
 #if ASYNCIFY == 1
-        '$dynCalls',
+        // dynCalls, Emscripten's table of the dynCall_* exports, through the public symbol that
+        // needs it: a library that names the internal one itself is warned of.
+        '$dynCallLegacy',
 #endif
     ],
     $webcppAsioEntryStacks__postset: 'webcppAsioEntryStacks.install();',
@@ -150,7 +152,9 @@ addToLibrary({
         '$webcppAsioEntryStacks',
 #if ASYNCIFY == 1
         '$Asyncify',
-        '$dynCalls',
+        // dynCalls, Emscripten's table of the dynCall_* exports, through the public symbol that
+        // needs it: a library that names the internal one itself is warned of.
+        '$dynCallLegacy',
 #endif
     ],
     webcpp_asio_entry_stack_alone: () => {
