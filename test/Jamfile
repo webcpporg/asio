@@ -216,6 +216,16 @@ webcpp.run exceptions_asyncify : exceptions_test.cpp
   : <exception-handling>on <webcpp-suspend>asyncify : emscripten ;
 .asyncify += exceptions_asyncify ;
 
+# A program that links dynamically (-sMAIN_MODULE=2, every object built with
+# <webcpp-position-independent>on) loads and runs under Asyncify with
+# exceptions in release, where the dynamic linker makes a WebAssembly function
+# of each JavaScript import whose address it takes, from its signature.
+webcpp.run main_module_asyncify_release : main_module_test.cpp
+  : <webcpp-suspend>asyncify <exception-handling>on <variant>release
+    <webcpp-position-independent>on <linkflags>-sMAIN_MODULE=2
+  : emscripten ;
+.asyncify += main_module_asyncify_release ;
+
 # Each suspension of the run family under Asyncify leaves half of the stack
 # Asyncify saves it in, measured exactly, with exceptions and without them,
 # in each build a program can get, whatever variant the lane builds: debug,
