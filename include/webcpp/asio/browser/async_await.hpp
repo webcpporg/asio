@@ -179,7 +179,9 @@ private:
 */
 template <class Handler, class Executor>
 struct refused_wait {
+    /** The handler the refusal completes. */
     Handler handler;
+    /** The executor of the io_context's own thread, which the refusal is posted to. */
     Executor executor;
 
     /**
@@ -228,6 +230,7 @@ struct initiate_await {
  Whether the calling thread is the one whose io_context `executor` names: the thread that made it,
  the only thread whose promises its waits can take (with pthreads; always true without).
 
+ @tparam Executor The executor's type, concrete or type-erased.
  @param executor An executor of an io_context, concrete or type-erased, or a strand on one.
  @return Whether `async_await` with it may be called here.
 */

@@ -141,13 +141,14 @@ public:
     /**
      Whether the calling thread made this bridge, which webcpp's io_context does when it is
      constructed: the thread whose JavaScript realm holds its functions and its handles, the one
-     thread its waits can be taken on. Always true without pthreads.
+     thread its waits can be taken on.
+
+     Always true without pthreads, every thread being the one; a member all the same, since with
+     pthreads it reads the bridge's owner.
 
      @return Whether the calling thread owns the bridge.
     */
-    // A member: with pthreads it reads the bridge's owner; without, every thread is the one.
-    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-    [[nodiscard]] bool owned_by_current_thread() const noexcept {
+    [[nodiscard]] bool owned_by_current_thread() const noexcept {  // NOLINT(*-to-static)
 #ifdef __EMSCRIPTEN_PTHREADS__
         return pthread_equal(owner_, pthread_self()) != 0;
 #else
