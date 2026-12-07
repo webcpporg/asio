@@ -172,38 +172,46 @@ addToLibrary({
     webcpp_asio_entry_stack_alone: () => {
 #if ASYNCIFY == 1
         const state = webcppAsioEntryStacks;
-        if (Asyncify.currData !== null) {
+        // The run is refused where this Emscripten lacks what the library reads, said once on the
+        // console: never a throw into C++, whose import is noexcept (an Emscripten without its
+        // internal dynCalls table, or one that changed Asyncify's currData or exportCallStack).
+        const refuse = (why) => {
+            if (!state.toldUnsupported) {
+                state.toldUnsupported = true;
+                err(`webcpp::asio: ${why}: the run is refused`);
+            }
             return 0;
-        }
-        // The dynCall_* exports, once the exports are assigned: by their names, or (names
-        // minified) as the exports whose final functions dynCalls holds. Where Emscripten has no
-        // dynCalls the run is refused, said once on the console: never a throw into C++, whose
-        // import is noexcept.
-        if (state.dynCallExports === null) {
-            const dynCalls = state.dynCallsTable();
-            if (dynCalls === undefined) {
-                if (!state.toldUnsupported) {
-                    state.toldUnsupported = true;
-                    err('webcpp::asio: this library relies on Emscripten\'s internal dynCalls ' +
-                        'table, validated with Emscripten 6.0.11, which this Emscripten does not ' +
-                        'have: the run is refused');
-                }
+        };
+        try {
+            if (Asyncify.currData !== null) {
                 return 0;
             }
-            const tabled = new Set(Object.values(dynCalls));
-            state.dynCallExports = new Set();
-            for (const exports of state.rawExports) {
-                for (const [name, original] of Object.entries(exports)) {
-                    if (name.startsWith('dynCall_') || tabled.has(wasmExports[name])) {
-                        state.dynCallExports.add(original);
+            // The dynCall_* exports, once the exports are assigned: by their names, or (names
+            // minified) as the exports whose final functions dynCalls holds.
+            if (state.dynCallExports === null) {
+                const dynCalls = state.dynCallsTable();
+                if (dynCalls === undefined) {
+                    return refuse('this library relies on Emscripten\'s internal dynCalls table, ' +
+                        'validated with Emscripten 6.0.11, which this Emscripten does not have');
+                }
+                const tabled = new Set(Object.values(dynCalls));
+                state.dynCallExports = new Set();
+                for (const exports of state.rawExports) {
+                    for (const [name, original] of Object.entries(exports)) {
+                        if (name.startsWith('dynCall_') || tabled.has(wasmExports[name])) {
+                            state.dynCallExports.add(original);
+                        }
                     }
                 }
             }
+            // The outermost call counts whatever it is: a pthread's entry is called through one.
+            const calls = Asyncify.exportCallStack.filter(
+                (exported, index) => index === 0 || !state.dynCallExports.has(exported));
+            return calls.length <= 1 ? 1 : 0;
+        } catch (error) {
+            return refuse('this library reads Asyncify\'s state as Emscripten 6.0.11 keeps it, ' +
+                `which this Emscripten does not (${error && error.message || error})`);
         }
-        // The outermost call counts whatever it is: a pthread's entry is called through one.
-        const calls = Asyncify.exportCallStack.filter(
-            (exported, index) => index === 0 || !state.dynCallExports.has(exported));
-        return calls.length <= 1 ? 1 : 0;
 #elif ASYNCIFY == 2
         const state = webcppAsioEntryStacks;
         return state.suspended === 0 && state.running.length <= 1 ? 1 : 0;
