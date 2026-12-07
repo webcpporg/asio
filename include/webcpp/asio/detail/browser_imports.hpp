@@ -40,9 +40,10 @@ void webcpp_asio_report(emscripten::EM_VAL error) EM_IMPORT(webcpp_asio_report);
  1 where the run family's entry stack is alone: no other of the module's entry stacks is suspended
  or runs below it, else 0.
 
- Tip: src/browser/entry_stacks.js defines it, a JavaScript library /webcpp/asio//asio links.
+ Tip: src/browser/entry_stacks.js defines it, a JavaScript library /webcpp/asio//asio links. It
+ never throws: where Emscripten lacks the internal table it reads, it says so once and gives 0.
 */
-int webcpp_asio_entry_stack_alone() EM_IMPORT(webcpp_asio_entry_stack_alone);
+int webcpp_asio_entry_stack_alone() noexcept EM_IMPORT(webcpp_asio_entry_stack_alone);
 
 /**
  Delivers event, a handle the caller keeps and frees, to the registration key of bridge.

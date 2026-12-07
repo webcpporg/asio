@@ -70,6 +70,8 @@ addToLibrary({
         rawExports: [],
         // The dynCall_* exports among them, once known since the last module (Asyncify).
         dynCallExports: null,
+        // Whether the run family's admission said once that this Emscripten lacks dynCalls.
+        toldUnsupported: false,
         // Emscripten's internal dynCalls table, or undefined where this Emscripten has none.
         dynCallsTable() {
             return typeof dynCalls === 'undefined' ? undefined : dynCalls;
@@ -174,13 +176,19 @@ addToLibrary({
             return 0;
         }
         // The dynCall_* exports, once the exports are assigned: by their names, or (names
-        // minified) as the exports whose final functions dynCalls holds.
+        // minified) as the exports whose final functions dynCalls holds. Where Emscripten has no
+        // dynCalls the run is refused, said once on the console: never a throw into C++, whose
+        // import is noexcept.
         if (state.dynCallExports === null) {
             const dynCalls = state.dynCallsTable();
             if (dynCalls === undefined) {
-                throw new Error('webcpp::asio: this library relies on Emscripten\'s internal ' +
-                    'dynCalls table, validated with Emscripten 6.0.11, which this Emscripten ' +
-                    'does not have');
+                if (!state.toldUnsupported) {
+                    state.toldUnsupported = true;
+                    err('webcpp::asio: this library relies on Emscripten\'s internal dynCalls ' +
+                        'table, validated with Emscripten 6.0.11, which this Emscripten does not ' +
+                        'have: the run is refused');
+                }
+                return 0;
             }
             const tabled = new Set(Object.values(dynCalls));
             state.dynCallExports = new Set();
