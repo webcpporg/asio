@@ -148,7 +148,14 @@ asynchronous, `EM_ASYNC_JS` and the program's `-sJSPI_IMPORTS`), and under
 Asyncify reads Asyncify's own state and its stack of the module's exports
 called from JavaScript, so that such a call, on any io_context, is refused
 before it suspends. An export listed for suspension may call the run family
-after `main` returned, as it may wait for crypto's synchronous forms then. A
+after `main` returned, as it may wait for crypto's synchronous forms then,
+with one window refused under JSPI: when an export that suspended returns, its
+activation leaves the entry stacks only in its promise's settlement, a
+microtask queued when it returns, since a promising call has no synchronous
+return hook; a listed export that a microtask queued earlier by that export's
+last segment calls meanwhile finds two running and its `run` is refused (the
+assertion in a debug build, no handler run with assertions off). Call it from
+a later task (a timer, an event) rather than a microtask of that export. A
 call while either is set (a nested call from a handler, a `run` from a
 JavaScript event while `run` waits, a `run` from a registration's `deliver`)
 is a precondition violation, reported by `BOOST_ASSERT_MSG`, and with
