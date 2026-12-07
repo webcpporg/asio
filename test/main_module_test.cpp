@@ -6,10 +6,13 @@
 
 // A program that links dynamically (-sMAIN_MODULE=2, every object position-independent) under
 // Asyncify with exceptions, in release: it loads and its run completes a posted handler and a
-// timer. The dynamic linker makes a WebAssembly function of each JavaScript import whose address
-// the program takes, from the import's signature: entry_stacks.js's webcpp_asio_entry_stack_alone
-// had none, and such a program failed to load ("Cannot read properties of undefined (reading
-// 'slice')" in convertJsFunctionToWasm, Task 13 of crypto's browser backend).
+// timer, a load-and-run test of that configuration. It also guards entry_stacks.js's signature
+// for webcpp_asio_entry_stack_alone, but only together with the import's noexcept: the dynamic
+// linker makes a WebAssembly function of a JavaScript import whose address the program takes,
+// from its signature, and such a program failed to load without one ("Cannot read properties of
+// undefined (reading 'slice')" in convertJsFunctionToWasm, Task 13 of crypto's browser backend);
+// with the import noexcept, no build tested takes its address, so the test fails only if the
+// import loses both its noexcept and its __sig.
 
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/post.hpp>
