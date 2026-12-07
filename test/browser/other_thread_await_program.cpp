@@ -50,7 +50,7 @@ struct shared {
 void* run_worker(void* pointer) {
     auto& state = *static_cast<shared*>(pointer);
     webcpp::asio::io_context io;
-    auto work = webcpp::asio::make_work_guard(io);
+    auto const work = webcpp::asio::make_work_guard(io);
     state.on_thread_there = webcpp::asio::browser::on_context_thread(io.get_executor()) ? 1 : 0;
     state.context = &io;
     io.run_for(std::chrono::seconds(5));  // lint-run: the worker's own context, until the handler

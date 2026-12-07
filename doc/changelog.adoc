@@ -16,7 +16,7 @@ Changes prepared for the first WebCPP release.
 // tag::unreleased[]
 * *Breaking change:* Changed a page's resolver results into webcpp's own, holding their one entry in place and allocating nothing; a host over 254 bytes reports `host_not_found`.
 * *Breaking change:* Removed `/webcpp/asio//cobalt` and `cobalt_ssl`; link `/webcpp/cobalt//cobalt` or `cobalt_ssl`.
-* *Breaking change:* Builds outside b2 must link `src/browser/entry_stacks.js` with `--js-library`, and with pthreads pass `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create`.
+* *Breaking change:* Changed builds outside b2: link `src/browser/entry_stacks.js` with `--js-library`, and with pthreads pass `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create`.
 * Fixed browser runs from a suspendable export while another entry stack is suspended or runs below it: they are refused instead of corrupting memory.
 * Fixed browser waits and turn budgets so worker proxy messages and a worker's own Promises complete.
 * Fixed posted completions after JavaScript reentry with concurrency hint one.

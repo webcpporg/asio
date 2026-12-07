@@ -20,8 +20,7 @@
 #include WEBCPP_ASIO_BACKEND_HEADER(associated_cancellation_slot.hpp)  // lint-world: cancel an outstanding operation
 #include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)  // lint-world: retain the handler executor while pending
 #include WEBCPP_ASIO_BACKEND_HEADER(async_result.hpp)  // lint-world: completion token initiation
-#include WEBCPP_ASIO_BACKEND_HEADER(dispatch.hpp)  // lint-world: a refusal's handler on its own executor
-#include WEBCPP_ASIO_BACKEND_HEADER(error.hpp)  // lint-world: Asio's cancellation error
+#include WEBCPP_ASIO_BACKEND_HEADER(error.hpp)         // lint-world: Asio's cancellation error
 #include WEBCPP_ASIO_BACKEND_HEADER(execution.hpp)  // lint-world: tell a standard-model executor from a legacy one
 #include WEBCPP_ASIO_BACKEND_HEADER(executor_work_guard.hpp)  // lint-world: keep both contexts alive until completion
 #include WEBCPP_ASIO_BACKEND_HEADER(prefer.hpp)  // lint-world: track work on a standard-model executor
@@ -183,9 +182,12 @@ struct refused_wait {
     Handler handler;
     Executor executor;
 
-    /** Completes the handler with other_thread and undefined, on the context's thread. */
+    /**
+     Completes the handler with other_thread and undefined, posted from the context's thread to
+     the handler's associated executor, never inline, as a settled wait completes.
+    */
     void operator()() {
-        ::webcpp::asio_backend::dispatch(
+        ::webcpp::asio_backend::post(
             executor, ::webcpp::asio_backend::append(std::move(handler),
                                                      error::make_error_code(error::other_thread),
                                                      emscripten::val::undefined()));
@@ -207,7 +209,9 @@ struct initiate_await {
         auto& owner = ::webcpp::asio_backend::use_service<bridge>(context);
         if (!owner.owned_by_current_thread()) {
             ::webcpp::asio_backend::post(executor, refused_wait<std::decay_t<Handler>, Executor>{
-                                                       std::forward<Handler>(handler), executor});
+                                                       std::forward<Handler>(handler),
+                                                       executor,
+                                                   });
             return;
         }
         const typename operation::storage_allocator allocator(

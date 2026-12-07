@@ -145,6 +145,8 @@ public:
 
      @return Whether the calling thread owns the bridge.
     */
+    // A member: with pthreads it reads the bridge's owner; without, every thread is the one.
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     [[nodiscard]] bool owned_by_current_thread() const noexcept {
 #ifdef __EMSCRIPTEN_PTHREADS__
         return pthread_equal(owner_, pthread_self()) != 0;
