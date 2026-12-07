@@ -148,7 +148,11 @@ addToLibrary({
         },
     },
 
-    // 1 where the run family's entry stack is alone, else 0.
+    // 1 where the run family's entry stack is alone, else 0. Its signature, for the dynamic linker:
+    // a program linked with -sMAIN_MODULE that takes the import's address (JavaScript exception
+    // handling's invoke_* under Asyncify, in a release build) makes a WebAssembly function of it
+    // from its sig, and fails to load without one.
+    webcpp_asio_entry_stack_alone__sig: 'i',
     webcpp_asio_entry_stack_alone__deps: [
         '$webcppAsioEntryStacks',
 #if ASYNCIFY == 1
