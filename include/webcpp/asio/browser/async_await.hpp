@@ -124,6 +124,10 @@ public:
 
     /** Posts the resolved value or rejection reason and releases this registration. */
     bool deliver(const emscripten::val& envelope) override {
+        if (envelope.hasOwnProperty("other_thread")) {
+            complete(error::make_error_code(error::other_thread), emscripten::val::undefined());
+            return true;
+        }
         const bool fulfilled = envelope["ok"].as<bool>();
         complete(fulfilled ? boost::system::error_code()
                            : error::make_error_code(error::promise_rejected),
@@ -173,27 +177,45 @@ private:
 };
 
 /**
- The refusal of a wait asked of another thread's io_context: posted to that context, where it makes
- the undefined value and dispatches the handler to its associated executor, so that no
- emscripten::val is made, held or read on a thread that does not own it.
+ The refusal of a wait asked of another thread's io_context, posted to that context: on its thread
+ it delivers the refusal to the operation as a settlement is delivered, through the registration's
+ deliver, which completes the operation with other_thread and an undefined value made there, so
+ that no emscripten::val is made, held or read on a thread that does not own it. Destroyed without
+ running (its context shut down first), it shuts the operation down, as the bridge does a pending
+ wait.
 */
-template <class Handler, class Executor>
-struct refused_wait {
-    /** The handler the refusal completes. */
-    Handler handler;
-    /** The executor of the io_context's own thread, which the refusal is posted to. */
-    Executor executor;
+class refused_delivery {
+public:
+    /** Takes `refused`, an operation never registered with a bridge. */
+    explicit refused_delivery(registration* refused) noexcept : operation_(refused) {}
 
-    /**
-     Completes the handler with other_thread and undefined, posted from the context's thread to
-     the handler's associated executor, never inline, as a settled wait completes.
-    */
-    void operator()() {
-        ::webcpp::asio_backend::post(
-            executor, ::webcpp::asio_backend::append(std::move(handler),
-                                                     error::make_error_code(error::other_thread),
-                                                     emscripten::val::undefined()));
+    /** Moves the delivery; the source owns no operation. */
+    refused_delivery(refused_delivery&& moved_from) noexcept
+        : operation_(std::exchange(moved_from.operation_, nullptr)) {}
+
+    /** Not copyable: one delivery owns its operation. */
+    refused_delivery(const refused_delivery&) = delete;
+    /** Not copy-assignable. */
+    refused_delivery& operator=(const refused_delivery&) = delete;
+    /** Not move-assignable. */
+    refused_delivery& operator=(refused_delivery&&) = delete;
+
+    /** Shuts down an operation it still owns, without calling its handler. */
+    ~refused_delivery() {
+        if (operation_ != nullptr) {
+            operation_->shutdown();
+        }
     }
+
+    /** Delivers the refusal, on the context's thread. */
+    void operator()() {
+        emscripten::val refusal = emscripten::val::object();
+        refusal.set("other_thread", true);
+        std::exchange(operation_, nullptr)->deliver(refusal);
+    }
+
+private:
+    registration* operation_;
 };
 
 /** Allocates and starts a wait once the completion token initiates it. */
@@ -209,17 +231,14 @@ struct initiate_await {
         auto& context =
             ::webcpp::asio_backend::query(executor, ::webcpp::asio_backend::execution::context);
         auto& owner = ::webcpp::asio_backend::use_service<bridge>(context);
-        if (!owner.owned_by_current_thread()) {
-            ::webcpp::asio_backend::post(executor, refused_wait<std::decay_t<Handler>, Executor>{
-                                                       std::forward<Handler>(handler),
-                                                       executor,
-                                                   });
-            return;
-        }
         const typename operation::storage_allocator allocator(
             ::webcpp::asio_backend::get_associated_allocator(handler));
         auto pending = boost::allocate_unique<operation>(allocator, owner, executor,
                                                          std::forward<Handler>(handler));
+        if (!owner.owned_by_current_thread()) {
+            ::webcpp::asio_backend::post(executor, refused_delivery(pending.release().ptr()));
+            return;
+        }
         pending->start(promise);
         (void)pending.release();
     }
