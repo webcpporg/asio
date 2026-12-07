@@ -216,6 +216,19 @@ webcpp.run exceptions_asyncify : exceptions_test.cpp
   : <exception-handling>on <webcpp-suspend>asyncify : emscripten ;
 .asyncify += exceptions_asyncify ;
 
+# Under Asyncify, an Emscripten without its internal dynCalls table: the run
+# family's admission refuses the run and says why, never a JavaScript
+# exception into C++ (crypto's ruling R2), with exceptions on and off.
+for local handling in on off
+{
+    webcpp.run entry_stack_without_dyncalls_exceptions_$(handling)
+      : entry_stack_without_dyncalls_test.cpp
+      : <webcpp-suspend>asyncify <exception-handling>$(handling)
+        <define>BOOST_DISABLE_ASSERTS
+      : emscripten ;
+    .asyncify += entry_stack_without_dyncalls_exceptions_$(handling) ;
+}
+
 # A program that links dynamically (-sMAIN_MODULE=2, every object built with
 # <webcpp-position-independent>on) loads and runs under Asyncify with
 # exceptions in release, where the dynamic linker makes a WebAssembly function

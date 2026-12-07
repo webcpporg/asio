@@ -70,6 +70,10 @@ addToLibrary({
         rawExports: [],
         // The dynCall_* exports among them, once known since the last module (Asyncify).
         dynCallExports: null,
+        // Emscripten's internal dynCalls table, or undefined where this Emscripten has none.
+        dynCallsTable() {
+            return typeof dynCalls === 'undefined' ? undefined : dynCalls;
+        },
         install() {
 #if ASYNCIFY == 2
             const state = webcppAsioEntryStacks;
@@ -172,7 +176,8 @@ addToLibrary({
         // The dynCall_* exports, once the exports are assigned: by their names, or (names
         // minified) as the exports whose final functions dynCalls holds.
         if (state.dynCallExports === null) {
-            if (typeof dynCalls === 'undefined') {
+            const dynCalls = state.dynCallsTable();
+            if (dynCalls === undefined) {
                 throw new Error('webcpp::asio: this library relies on Emscripten\'s internal ' +
                     'dynCalls table, validated with Emscripten 6.0.11, which this Emscripten ' +
                     'does not have');
