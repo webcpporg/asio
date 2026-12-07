@@ -5,9 +5,10 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // Under Asyncify, an Emscripten without its internal dynCalls table, which entry_stacks.js relies
-// on: the run family's admission refuses the run, says why once on the console, and lets no
-// JavaScript exception into the C++ frames of a noexcept import. With the table given back, the
-// run runs. Built with assertions off, so that the refusal is the run's value.
+// on, or that renamed Asyncify's stack of exports: the run family's admission refuses the run,
+// says why once on the console, and lets no JavaScript exception into the C++ frames of a
+// noexcept import. With both given back, the run runs. Built with assertions off, so that the
+// refusal is the run's value.
 
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/post.hpp>
@@ -37,6 +38,29 @@ EM_JS(void, test_hide_dyncalls, (int hidden), {
 });
 // clang-format on
 
+// Makes Asyncify's stack of exports throw when read as entry_stacks.js reads it (hidden 1), as an
+// Emscripten that changed it would, Emscripten's own pushes and pops going on, or gives it back
+// (hidden 0).
+// clang-format off
+EM_JS(void, test_hide_export_call_stack, (int hidden), {
+    if (hidden) {
+        const kept = Asyncify.exportCallStack;
+        globalThis.keptExportCallStack = kept;
+        Asyncify.exportCallStack = new Proxy(kept, {
+            get(target, name) {
+                if (name === 'filter') {
+                    throw new TypeError('exportCallStack.filter is not a function');
+                }
+                const value = Reflect.get(target, name);
+                return typeof value === 'function' ? value.bind(target) : value;
+            },
+        });
+    } else {
+        Asyncify.exportCallStack = globalThis.keptExportCallStack;
+    }
+});
+// clang-format on
+
 }  // namespace
 
 int main() {
@@ -47,6 +71,14 @@ int main() {
     std::size_t const refused = context.run();  // lint-run: the admission tested
     test_hide_dyncalls(0);
     BOOST_TEST_EQ(refused, 0U);
+    BOOST_TEST_EQ(ran, 0);
+    // Without Asyncify's stack of exports, renamed by another Emscripten: refused too, the
+    // TypeError caught in the import.
+    context.restart();
+    test_hide_export_call_stack(1);
+    std::size_t const unread = context.run();  // lint-run: the admission tested
+    test_hide_export_call_stack(0);
+    BOOST_TEST_EQ(unread, 0U);
     BOOST_TEST_EQ(ran, 0);
     context.restart();
     std::size_t const admitted = context.run();  // lint-run: the admission tested
