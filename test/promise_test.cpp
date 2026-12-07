@@ -56,6 +56,9 @@ void resolved_and_rejected_promises() {
                 });
     io.run();  // lint-run: the test's event loop
     BOOST_TEST_EQ(called, 2);
+    BOOST_TEST_EQ(error::make_error_code(error::other_thread).message(),
+                  "the io_context belongs to another thread: await a promise on the thread that "
+                  "made the io_context");
     BOOST_TEST_EQ(error::category().message(99), "unknown webcpp.asio error");
 }
 

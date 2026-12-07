@@ -311,6 +311,31 @@ webcpp.run worker_promises_asyncify_no_exceptions : browser/worker_promise_progr
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_promises_asyncify worker_promises_asyncify_no_exceptions ;
 
+# browser::async_await on the main thread with the executor of an io_context a
+# worker made completes there with other_thread, posted, no emscripten::val
+# crossing threads (final review A, M3), in debug and release, on both variants,
+# with exceptions on and off.
+webcpp.run other_thread_await : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug : emscripten ;
+webcpp.run other_thread_await_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <exception-handling>off : emscripten ;
+webcpp.run other_thread_await_asyncify : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <webcpp-suspend>asyncify : emscripten ;
+webcpp.run other_thread_await_asyncify_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
+.asyncify += other_thread_await_asyncify other_thread_await_asyncify_no_exceptions ;
+webcpp.run other_thread_await_release : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release : emscripten ;
+webcpp.run other_thread_await_release_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <exception-handling>off : emscripten ;
+webcpp.run other_thread_await_release_asyncify : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <webcpp-suspend>asyncify : emscripten ;
+webcpp.run other_thread_await_release_asyncify_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
+.asyncify += other_thread_await_release_asyncify other_thread_await_release_asyncify_no_exceptions ;
+
 # A pthread entry whose io_context waits returns its own value to
 # pthread_join, on both variants.
 webcpp.run worker_return : browser/worker_return_program.cpp

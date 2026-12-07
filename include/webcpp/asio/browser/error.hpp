@@ -18,9 +18,16 @@ namespace webcpp::asio::browser::error {
 enum class errors : int {
     /** The JavaScript Promise rejected; its reason is the completion value. */
     promise_rejected = 1,
+    /**
+     The executor's io_context belongs to another thread, whose JavaScript realm the calling
+     thread's promise cannot reach; the completion value is undefined.
+    */
+    other_thread = 2,
 };
 /** A JavaScript Promise rejection. */
 inline constexpr errors promise_rejected = errors::promise_rejected;
+/** A wait asked of another thread's io_context. */
+inline constexpr errors other_thread = errors::other_thread;
 
 namespace detail {
 /** The category for browser operation errors. */
@@ -31,8 +38,13 @@ public:
 
     /** Returns a description of value, or the unknown-error description. */
     std::string message(int value) const override {
-        return value == static_cast<int>(errors::promise_rejected) ? "the promise was rejected"
-                                                                   : "unknown webcpp.asio error";
+        switch (static_cast<errors>(value)) {
+            case errors::promise_rejected: return "the promise was rejected";
+            case errors::other_thread:
+                return "the io_context belongs to another thread: await a promise on the thread "
+                       "that made the io_context";
+        }
+        return "unknown webcpp.asio error";
     }
 };
 }  // namespace detail

@@ -20,7 +20,8 @@
 #include WEBCPP_ASIO_BACKEND_HEADER(associated_cancellation_slot.hpp)  // lint-world: cancel an outstanding operation
 #include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)  // lint-world: retain the handler executor while pending
 #include WEBCPP_ASIO_BACKEND_HEADER(async_result.hpp)  // lint-world: completion token initiation
-#include WEBCPP_ASIO_BACKEND_HEADER(error.hpp)         // lint-world: Asio's cancellation error
+#include WEBCPP_ASIO_BACKEND_HEADER(dispatch.hpp)  // lint-world: a refusal's handler on its own executor
+#include WEBCPP_ASIO_BACKEND_HEADER(error.hpp)  // lint-world: Asio's cancellation error
 #include WEBCPP_ASIO_BACKEND_HEADER(execution.hpp)  // lint-world: tell a standard-model executor from a legacy one
 #include WEBCPP_ASIO_BACKEND_HEADER(executor_work_guard.hpp)  // lint-world: keep both contexts alive until completion
 #include WEBCPP_ASIO_BACKEND_HEADER(prefer.hpp)  // lint-world: track work on a standard-model executor
@@ -172,9 +173,31 @@ private:
     std::uint64_t id_ = 0;
 };
 
+/**
+ The refusal of a wait asked of another thread's io_context: posted to that context, where it makes
+ the undefined value and dispatches the handler to its associated executor, so that no
+ emscripten::val is made, held or read on a thread that does not own it.
+*/
+template <class Handler, class Executor>
+struct refused_wait {
+    Handler handler;
+    Executor executor;
+
+    /** Completes the handler with other_thread and undefined, on the context's thread. */
+    void operator()() {
+        ::webcpp::asio_backend::dispatch(
+            executor, ::webcpp::asio_backend::append(std::move(handler),
+                                                     error::make_error_code(error::other_thread),
+                                                     emscripten::val::undefined()));
+    }
+};
+
 /** Allocates and starts a wait once the completion token initiates it. */
 struct initiate_await {
-    /** Starts the operation with handler, executor and promise. */
+    /**
+     Starts the operation with handler, executor and promise; refused, posted, where the
+     executor's io_context belongs to another thread, before any registration or JavaScript call.
+    */
     template <class Handler, class Executor>
     void operator()(Handler&& handler, const Executor& executor,
                     const emscripten::val& promise) const {
@@ -182,6 +205,11 @@ struct initiate_await {
         auto& context =
             ::webcpp::asio_backend::query(executor, ::webcpp::asio_backend::execution::context);
         auto& owner = ::webcpp::asio_backend::use_service<bridge>(context);
+        if (!owner.owned_by_current_thread()) {
+            ::webcpp::asio_backend::post(executor, refused_wait<std::decay_t<Handler>, Executor>{
+                                                       std::forward<Handler>(handler), executor});
+            return;
+        }
         const typename operation::storage_allocator allocator(
             ::webcpp::asio_backend::get_associated_allocator(handler));
         auto pending = boost::allocate_unique<operation>(allocator, owner, executor,
@@ -193,13 +221,30 @@ struct initiate_await {
 }  // namespace detail
 
 /**
+ Whether the calling thread is the one whose io_context `executor` names: the thread that made it,
+ the only thread whose promises its waits can take (with pthreads; always true without).
+
+ @param executor An executor of an io_context, concrete or type-erased, or a strand on one.
+ @return Whether `async_await` with it may be called here.
+*/
+template <class Executor>
+[[nodiscard]] bool on_context_thread(const Executor& executor) {
+    auto& context =
+        ::webcpp::asio_backend::query(executor, ::webcpp::asio_backend::execution::context);
+    return ::webcpp::asio_backend::use_service<bridge>(context).owned_by_current_thread();
+}
+
+/**
  Asynchronously receives a JavaScript Promise's value or rejection reason.
 
  Completion is posted through the bridge, never invoked inline. Terminal,
  partial or total cancellation posts operation_aborted and undefined; it does
  not cancel the JavaScript Promise. A pending wait owns outstanding work.
  Destroying its context destroys its handler without calling it. Operation
- storage uses the handler's associated allocator.
+ storage uses the handler's associated allocator. With pthreads, an executor
+ of an io_context another thread made completes there with other_thread and
+ undefined, posted, the promise not awaited: its JavaScript value lives in the
+ calling thread's realm (see on_context_thread).
 
  @tparam Executor The concrete or type-erased executor of the owning context.
  @tparam CompletionToken A token for void(boost::system::error_code, emscripten::val).
