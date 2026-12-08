@@ -69,9 +69,38 @@ struct completion_work<Executor, false> {
     static type make(const Executor& executor) { return type(executor); }
 };
 
+/**
+ What the refusal of another thread's io_context reaches: a wait never registered with a bridge,
+ refused or discarded through these calls of its own, so that a settlement's deliver asks nothing
+ about a refusal. A virtual call, as deliver is, which the posted refusal makes on the context's
+ thread.
+*/
+class refusable {
+public:
+    /** Completes the wait with other_thread and an undefined value, posted. */
+    virtual void refuse() = 0;
+
+    /** Destroys the wait without calling its handler: its context shut down first. */
+    virtual void discard() noexcept = 0;
+
+protected:
+    /** Constructs a refusable wait. */
+    refusable() = default;
+    /** Destroys a refusable wait, which only its owner does. */
+    ~refusable() = default;
+    /** Copies a refusable wait. */
+    refusable(const refusable&) = default;
+    /**
+     Copies a refusable wait.
+
+     @return This wait.
+    */
+    refusable& operator=(const refusable&) = default;
+};
+
 /** One Promise wait, owned by its bridge until completion or shutdown. */
 template <class Handler, class Executor>
-class await_operation final : public registration {
+class await_operation final : public registration, public refusable {
     using completion_executor = ::webcpp::asio_backend::associated_executor_t<Handler, Executor>;
 
 public:
@@ -124,10 +153,6 @@ public:
 
     /** Posts the resolved value or rejection reason and releases this registration. */
     bool deliver(const emscripten::val& envelope) override {
-        if (envelope.hasOwnProperty("other_thread")) {
-            complete(error::make_error_code(error::other_thread), emscripten::val::undefined());
-            return true;
-        }
         const bool fulfilled = envelope["ok"].as<bool>();
         complete(fulfilled ? boost::system::error_code()
                            : error::make_error_code(error::promise_rejected),
@@ -139,6 +164,14 @@ public:
     void shutdown() noexcept override {
         destroy(storage_allocator(::webcpp::asio_backend::get_associated_allocator(handler_)));
     }
+
+    /** Completes the refused wait with other_thread and undefined, made on this thread. */
+    void refuse() override {
+        complete(error::make_error_code(error::other_thread), emscripten::val::undefined());
+    }
+
+    /** Destroys the refused wait without calling its handler. */
+    void discard() noexcept override { shutdown(); }
 
 private:
     /** Removes registration before freeing state and posting its completion. */
@@ -178,16 +211,15 @@ private:
 
 /**
  The refusal of a wait asked of another thread's io_context, posted to that context: on its thread
- it delivers the refusal to the operation as a settlement is delivered, through the registration's
- deliver, which completes the operation with other_thread and an undefined value made there, so
+ it refuses the operation, which completes with other_thread and an undefined value made there, so
  that no emscripten::val is made, held or read on a thread that does not own it. Destroyed without
- running (its context shut down first), it shuts the operation down, as the bridge does a pending
- wait.
+ running (its context shut down first), it discards the operation, as the bridge shuts a pending
+ wait down.
 */
 class refused_delivery {
 public:
     /** Takes `refused`, an operation never registered with a bridge. */
-    explicit refused_delivery(registration* refused) noexcept : operation_(refused) {}
+    explicit refused_delivery(refusable* refused) noexcept : operation_(refused) {}
 
     /** Moves the delivery; the source owns no operation. */
     refused_delivery(refused_delivery&& moved_from) noexcept
@@ -200,22 +232,18 @@ public:
     /** Not move-assignable. */
     refused_delivery& operator=(refused_delivery&&) = delete;
 
-    /** Shuts down an operation it still owns, without calling its handler. */
+    /** Discards an operation it still owns, without calling its handler. */
     ~refused_delivery() {
         if (operation_ != nullptr) {
-            operation_->shutdown();
+            operation_->discard();
         }
     }
 
-    /** Delivers the refusal, on the context's thread. */
-    void operator()() {
-        emscripten::val refusal = emscripten::val::object();
-        refusal.set("other_thread", true);
-        std::exchange(operation_, nullptr)->deliver(refusal);
-    }
+    /** Refuses the operation, on the context's thread. */
+    void operator()() { std::exchange(operation_, nullptr)->refuse(); }
 
 private:
-    registration* operation_;
+    refusable* operation_;
 };
 
 /** Allocates and starts a wait once the completion token initiates it. */

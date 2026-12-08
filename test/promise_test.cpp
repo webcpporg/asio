@@ -5,6 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // Promise values, cancellation and lifetime (doc: #asio-promises).
+#include <emscripten/em_js.h>
 #include <boost/core/lightweight_test.hpp>
 #include <webcpp/asio/any_io_executor.hpp>
 #include <webcpp/asio/bind_cancellation_slot.hpp>
@@ -35,6 +36,47 @@ using namespace std::chrono_literals;
 using webcpp::asio::browser::async_await;
 namespace error = webcpp::asio::browser::error;
 using emscripten::val;
+
+// clang-format off
+// Counts the calls of Object.prototype.hasOwnProperty that ask for "other_thread" from now
+// (counting 1) or restores it and returns the count (counting 0).
+EM_JS(int, count_other_thread_questions, (int counting), {
+    if (counting) {
+        const original = Object.prototype.hasOwnProperty;
+        globalThis.__webcppOtherThreadQuestions = 0;
+        globalThis.__webcppHasOwnProperty = original;
+        Object.prototype.hasOwnProperty = function(key) {
+            if (key === "other_thread") {
+                globalThis.__webcppOtherThreadQuestions += 1;
+            }
+            return original.call(this, key);
+        };
+        return 0;
+    }
+    Object.prototype.hasOwnProperty = globalThis.__webcppHasOwnProperty;
+    return globalThis.__webcppOtherThreadQuestions;
+});
+// clang-format on
+
+/**
+ A settlement asks nothing of the refusal of another thread's io_context (fix-wave re-review,
+ round 1 Minor 1): the refusal reaches the operation through its own call, so that a settled
+ promise costs no question about it, with pthreads or without.
+*/
+void settlement_asks_nothing_of_a_refusal() {
+    webcpp::asio::io_context io;
+    int called = 0;
+    count_other_thread_questions(1);
+    async_await(io.get_executor(), val::take_ownership(test_promise_after(1, 7, false)),
+                [&](boost::system::error_code ec, const val& value) {
+                    BOOST_TEST(!ec);
+                    BOOST_TEST_EQ(value.as<int>(), 7);
+                    ++called;
+                });
+    io.run();  // lint-run: the test's event loop
+    BOOST_TEST_EQ(count_other_thread_questions(0), 0);
+    BOOST_TEST_EQ(called, 1);
+}
 
 void resolved_and_rejected_promises() {
     webcpp::asio::io_context io;
@@ -391,6 +433,7 @@ int main() {
     associated_executor_keeps_work();
     associated_executor_receives_success();
     resolved_and_rejected_promises();
+    settlement_asks_nothing_of_a_refusal();
     completion_tokens_work();
     for (const auto kind : {
              webcpp::asio::cancellation_type::terminal,
