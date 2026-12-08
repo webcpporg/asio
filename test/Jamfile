@@ -297,6 +297,19 @@ webcpp.run-fail return_after_suspension_asyncify : return_after_suspension_test.
 
 .asyncify += ssl_asyncify ssl_asyncify_no_exceptions ;
 
+# The bridge with its state at or above 2 GB, which a signed 32-bit number
+# reads as negative: memory growing to 4 GB, 2 GB reserved first, then an
+# event wait and a promise wait.
+local high-memory = <linkflags>-sALLOW_MEMORY_GROWTH=1 <linkflags>-sMAXIMUM_MEMORY=4GB ;
+webcpp.run high_memory : high_memory_test.cpp : $(high-memory) : emscripten ;
+webcpp.run high_memory_no_exceptions : high_memory_test.cpp
+  : $(high-memory) <exception-handling>off : emscripten ;
+webcpp.run high_memory_asyncify : high_memory_test.cpp
+  : $(high-memory) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run high_memory_asyncify_no_exceptions : high_memory_test.cpp
+  : $(high-memory) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += high_memory_asyncify high_memory_asyncify_no_exceptions ;
+
 # A worker's io_context awaits promises its own JavaScript settles, a
 # macrotask's and crypto.subtle's among them, under node, on both variants;
 # the browser lane runs the same program in Chrome's workers.
