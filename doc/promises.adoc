@@ -59,7 +59,10 @@ thread: await a promise on the thread that made the io_context`) and
 `undefined`, posted, the Promise not awaited and no `emscripten::val` handed
 across threads. `browser::on_context_thread(executor)` tells whether the
 calling thread may wait on that executor. Checked by `other_thread_await`, in
-debug and release, on both variants.
+debug and release, on both variants. The refusal clears the handler's
+cancellation slot on that context's thread, and Asio's slots and signals are
+not thread-safe: a caller that binds a slot to such a wait emits its signal on
+that thread, as through a post to the context, never from the calling thread.
 
 A pending operation owns outstanding work. A Promise that never settles
 keeps `run` waiting until cancellation. Destroying the context destroys its

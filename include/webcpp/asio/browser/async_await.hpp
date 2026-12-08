@@ -270,7 +270,9 @@ template <class Executor>
  storage uses the handler's associated allocator. With pthreads, an executor
  of an io_context another thread made completes there with other_thread and
  undefined, posted, the promise not awaited: its JavaScript value lives in the
- calling thread's realm (see on_context_thread).
+ calling thread's realm (see on_context_thread). That refusal clears the
+ handler's cancellation slot on the context's thread; Asio's slots are not
+ thread-safe, so that a signal bound to it is emitted on that thread.
 
  @tparam Executor The concrete or type-erased executor of the owning context.
  @tparam CompletionToken A token for void(boost::system::error_code, emscripten::val).
