@@ -69,6 +69,7 @@ struct completion_work<Executor, false> {
     static type make(const Executor& executor) { return type(executor); }
 };
 
+#ifdef __EMSCRIPTEN_PTHREADS__
 /**
  What the refusal of another thread's io_context reaches: a wait never registered with a bridge,
  refused or discarded through these calls of its own, so that a settlement's deliver asks nothing
@@ -98,9 +99,22 @@ protected:
     refusable& operator=(const refusable&) = default;
 };
 
-/** One Promise wait, owned by its bridge until completion or shutdown. */
+/** A Promise wait's second base: with pthreads, a refusable wait. */
+using refusal_base = refusable;
+#else
+/** Without pthreads no wait is refused: an empty base, and no refusal's code in any program. */
+struct no_refusal {};
+
+/** A Promise wait's second base: without pthreads, nothing. */
+using refusal_base = no_refusal;
+#endif
+
+/**
+ One Promise wait, owned by its bridge until completion or shutdown; with pthreads a refusable wait
+ too. Without pthreads no wait is refused, and no program carries the refusal's code.
+*/
 template <class Handler, class Executor>
-class await_operation final : public registration, public refusable {
+class await_operation final : public registration, public refusal_base {
     using completion_executor = ::webcpp::asio_backend::associated_executor_t<Handler, Executor>;
 
 public:
@@ -165,6 +179,7 @@ public:
         destroy(storage_allocator(::webcpp::asio_backend::get_associated_allocator(handler_)));
     }
 
+#ifdef __EMSCRIPTEN_PTHREADS__
     /** Completes the refused wait with other_thread and undefined, made on this thread. */
     void refuse() override {
         complete(error::make_error_code(error::other_thread), emscripten::val::undefined());
@@ -172,6 +187,7 @@ public:
 
     /** Destroys the refused wait without calling its handler. */
     void discard() noexcept override { shutdown(); }
+#endif
 
 private:
     /** Removes registration before freeing state and posting its completion. */
@@ -209,6 +225,7 @@ private:
     std::uint64_t id_ = 0;
 };
 
+#ifdef __EMSCRIPTEN_PTHREADS__
 /**
  The refusal of a wait asked of another thread's io_context, posted to that context: on its thread
  it refuses the operation, which completes with other_thread and an undefined value made there, so
@@ -245,6 +262,7 @@ public:
 private:
     refusable* operation_;
 };
+#endif
 
 /** Allocates and starts a wait once the completion token initiates it. */
 struct initiate_await {
@@ -263,10 +281,12 @@ struct initiate_await {
             ::webcpp::asio_backend::get_associated_allocator(handler));
         auto pending = boost::allocate_unique<operation>(allocator, owner, executor,
                                                          std::forward<Handler>(handler));
+#ifdef __EMSCRIPTEN_PTHREADS__
         if (!owner.owned_by_current_thread()) {
             ::webcpp::asio_backend::post(executor, refused_delivery(pending.release().ptr()));
             return;
         }
+#endif
         pending->start(promise);
         (void)pending.release();
     }
