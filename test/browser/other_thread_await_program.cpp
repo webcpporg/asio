@@ -96,7 +96,7 @@ void refusal_of_a_destroyed_context() {
     if (!BOOST_TEST(there != nullptr)) {
         return;
     }
-    auto held = std::make_shared<int>(0);
+    auto const held = std::make_shared<int>(0);
     webcpp::asio::browser::async_await(
         there->get_executor(), emscripten::val::take_ownership(resolved_promise()),
         [held](boost::system::error_code, const emscripten::val&) { ++*held; });
