@@ -41,6 +41,39 @@ that it remains pending:
 include::{library-root}/test/timers_test.cpp[tag=slot-cancellation,indent=0]
 ----
 
+[#asio-timers-resolution]
+=== Whole milliseconds on Emscripten
+
+JavaScript's timers count whole milliseconds, and so does Emscripten's
+`poll`, in which the reactor waits.
+
+*On Emscripten an `io_context` sleeps whole milliseconds, rounded up: a timer,
+and a deadline of the run family, is up to 1 ms late and never early.* A timer
+of 100 microseconds sleeps 1 ms, and one of 5.5 ms sleeps 6: the program is
+suspended meanwhile, and the event loop turns. A timer that has already
+expired fires without sleeping.
+
+A browser adds its own delay. It runs a `setTimeout` at least 4 ms later once
+timers have set each other five deep, as the handler of a page's timer that
+arms it again does, and it delays a hidden page's timers much more. In
+release builds of 2026-12-10, a timer of 1 ms armed again by its handler fired
+every 4.9 ms on a page's main thread, in headless Chrome 156, and every 1.5 ms
+in a worker, whose wait the main thread keeps. Work that needs no delay is
+posted, not given a short timer.
+
+Emscripten 6.0.11's own `select` rounds down, so that a wait of less than 1 ms
+would return at once and the reactor would ask again, the event loop never
+turning, until the time had passed. asio's contexts round each wait up before
+they call it; a program's own call of `select` is not changed. Nor are the
+waits of other contexts, those of `thread_pool` and `cobalt::thread` in a
+threaded build, which still poll through the last part of a millisecond.
+
+_Held by_ `short_waits`, in each variant, with and without exceptions, under
+node and in a page: a timer and a deadline never ask the reactor for less time
+than is left, the page's `setTimeout` runs while they wait, and a wait of 0,
+which `poll` makes, never sleeps. And by `worker_short_waits`, the same of a
+worker's timer.
+
 [#asio-timers-beast]
 === Beast's timeouts
 

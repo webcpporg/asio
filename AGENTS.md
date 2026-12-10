@@ -83,6 +83,13 @@ Do not infer the full application matrix from a timer or TLS witness.
   asio, and nothing in a library built on it, calls `run`, `run_one`,
   `poll` or `dispatch` from a JavaScript event: a library is given an
   executor, and a program's own `run` says why after `lint-run:`.
+- **The reactor waits whole milliseconds on Emscripten** (`doc/timers.adoc`,
+  `#asio-timers-resolution`): `detail::browser_waits`, a member of the
+  `io_context`, adds to the reactor a timer queue that holds no timer and
+  rounds the wait up. It has the last word because the pinned backend asks
+  its queues from the last added to the first (`timer_queue_set`), and it is
+  added before any other. `short_waits` fails if an update of the backend
+  changes that order.
 - **The bridge only posts.** Delivering a browser event looks its
   registration up and posts its handler to the `io_context`; it never polls,
   runs or dispatches. While `run` is suspended, an event sees

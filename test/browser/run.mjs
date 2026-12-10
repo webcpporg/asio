@@ -4,8 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The real browser checks: idle waits, animation opportunities and variant loading.
-// node run.mjs --mode <idle|render|loader|workers> <program>
+// The real browser checks: idle and short waits, animation opportunities and variant loading.
+// node run.mjs --mode <idle|render|waits|loader|workers> <program>
 // CHROME names the browser; on macOS the newest cached Playwright headless shell is used.
 // Each invocation owns its loopback server, Chrome process and temporary profile.
 import assert from 'node:assert/strict'
@@ -20,10 +20,10 @@ import {fileURLToPath} from 'node:url'
 import {findChrome, waitForChrome} from './chrome_startup.mjs'
 
 const args = process.argv.slice(2)
-assert.equal(args.length, 3, 'usage: run.mjs --mode <idle|render|loader|workers> <program>')
+assert.equal(args.length, 3, 'usage: run.mjs --mode <idle|render|waits|loader|workers> <program>')
 assert.equal(args[0], '--mode')
 const mode = args[1]
-assert.ok(['idle', 'render', 'loader', 'workers'].includes(mode), `unknown mode ${mode}`)
+assert.ok(['idle', 'render', 'waits', 'loader', 'workers'].includes(mode), `unknown mode ${mode}`)
 const workerVariant = args[2].includes('asyncify') ? 'asyncify' : 'jspi'
 const here = dirname(fileURLToPath(import.meta.url))
 const build = dirname(resolve(args[2]))
@@ -189,7 +189,7 @@ const openPage = async (devtools, base, program, variant) => {
         await send('Page.addScriptToEvaluateOnNewDocument', {source: 'delete WebAssembly.Suspending'})
     }
     const observer = mode === 'idle' ? observeIdle : observeTurns
-    if (mode !== 'loader' && mode !== 'workers') {
+    if (mode === 'idle' || mode === 'render') {
         await send('Page.addScriptToEvaluateOnNewDocument', {source: `(${observer.toString()})()`})
     }
     await send('Page.navigate', {url: mode === 'workers'
@@ -257,7 +257,8 @@ try {
     for (const variant of mode === 'workers' ? [workerVariant] : ['jspi', 'asyncify']) {
         const programs = mode === 'render' ? ['render_program', 'render_unlimited_program']
             : [mode === 'workers' ? resolve(args[2]).split(sep).at(-1)
-                : mode === 'idle' ? 'idle_program' : 'page_program']
+                : mode === 'idle' ? 'idle_program' : mode === 'waits' ? 'short_waits_program'
+                : 'page_program']
         for (const program of programs) {
             const page = await openPage(devtools, base, program, variant)
             try {
@@ -273,6 +274,9 @@ try {
                     }
                     console.log(`workers ${variant}: ${program} completed with status 0`)
                     for (const warning of report.warnings) console.log(`SDK notice: ${warning}`)
+                } else if (mode === 'waits') {
+                    await page.waitFor(/^short waits complete$/)
+                    console.log(`waits ${variant}: no wait polled instead of sleeping`)
                 } else if (mode === 'loader') {
                     const {report} = await page.waitFor(/^ran 3 handlers$/)
                     assert.deepEqual(report.lines.map(entry => entry.line), ['ran 3 handlers'])

@@ -57,8 +57,9 @@ not guarantee that any particular work happens before the next turn. `MessageCha
 *A turn runs at most `max_handlers_per_turn` handlers,
 and the run family yields to the browser after each turn that reaches it.*
 Both ready handlers and step 4's handler consume the same turn budget.
-A wait does not reset it: a short timer can make the reactor suspend only
-to microtasks, which cannot deliver browser events or worker proxy messages.
+A wait does not reset it: a timer that has already expired makes the reactor
+suspend only to microtasks, which cannot deliver browser events or worker
+proxy messages.
 The budget resets after the explicit macrotask yield, even when an earlier
 wait happened to let browser work run. The option is 100 by default.
 Historically, with a limit of 1000 and Emscripten 6.0.11, the `setTimeout(0)` above ran after

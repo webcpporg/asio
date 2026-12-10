@@ -21,6 +21,10 @@ requestAnimationFrame(tick)
 try {
     const manifest = new URLSearchParams(location.search).get('manifest')
     const print = line => report.lines.push({line, at: performance.now()})
+    // A test's summary; any other line of standard error is a failure.
+    const printErr = line => {
+        if (line !== 'No errors detected.') report.error = [report.error, line].filter(Boolean).join('\n')
+    }
     // Identify the imported artifact before its factory waits on an indefinitely suspended main.
     const response = await fetch(manifest)
     const artifacts = await response.clone().json()
@@ -31,7 +35,7 @@ try {
         report.variant = matches[0]
         return import(url)
     }
-    const loaded = await load(manifest, {module: {print}, fetch: async () => response, importModule})
+    const loaded = await load(manifest, {module: {print, printErr}, fetch: async () => response, importModule})
     if (loaded.variant !== report.variant) throw new Error('loaded variant differs from its artifact')
 } catch (error) {
     report.error = String(error)
