@@ -19,7 +19,9 @@
 #include <cstddef>
 
 int main() {
+    // clang-format off
     const auto linked = static_cast<std::size_t>(EM_ASM_INT({ return Asyncify.StackSize; }));
+    // clang-format on
     BOOST_TEST_EQ(linked, std::size_t{WEBCPP_TEST_ASIO_STACK_SIZE});
     return webcpp::test::exit_status(boost::report_errors());
 }

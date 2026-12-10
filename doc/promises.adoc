@@ -51,6 +51,19 @@ The rejection category is `webcpp.asio`, with value 1 and message
 an ordinary value is accepted, and already-settled Promises still complete
 asynchronously. An `undefined` rejection reason is preserved.
 
+With pthreads, a wait belongs to the thread that made the `io_context`: the
+Promise and the bridge's functions live in that thread's JavaScript realm. A
+call with the executor of an `io_context` another thread made completes there
+with `other_thread` (value 2, message `the io_context belongs to another
+thread: await a promise on the thread that made the io_context`) and
+`undefined`, posted, the Promise not awaited and no `emscripten::val` handed
+across threads. `browser::on_context_thread(executor)` tells whether the
+calling thread may wait on that executor. Checked by `other_thread_await`, in
+debug and release, on both variants. The refusal clears the handler's
+cancellation slot on that context's thread, and Asio's slots and signals are
+not thread-safe: a caller that binds a slot to such a wait emits its signal on
+that thread, as through a post to the context, never from the calling thread.
+
 A pending operation owns outstanding work. A Promise that never settles
 keeps `run` waiting until cancellation. Destroying the context destroys its
 pending handler without invoking it; later settlements are ignored.

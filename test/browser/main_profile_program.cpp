@@ -43,7 +43,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void complete_main(state* pending) {
 
 int main() {
     state pending;
+    // clang-format off
     EM_ASM({ setTimeout(function() { _complete_main($0); }, 30); }, &pending);
+    // clang-format on
     BOOST_TEST_EQ(pending.io.run(), 2U);  // lint-run: ordinary browser main entry stack
     BOOST_TEST_EQ(pending.completed, 2);
     std::puts("worker profile main complete");

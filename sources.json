@@ -3,7 +3,8 @@
   "profiles": {
     "native": {
       "runtime": [],
-      "private_include": []
+      "private_include": [],
+      "js_library": []
     },
     "wasip2": {
       "runtime": [
@@ -11,7 +12,8 @@
       ],
       "private_include": [
         "src/wasip2/wasi-libc"
-      ]
+      ],
+      "js_library": []
     },
     "wasip3": {
       "runtime": [
@@ -19,13 +21,17 @@
       ],
       "private_include": [
         "src/wasip3/wasi-libc"
-      ]
+      ],
+      "js_library": []
     },
     "emscripten": {
       "runtime": [
         "src/browser_src.cpp"
       ],
-      "private_include": []
+      "private_include": [],
+      "js_library": [
+        "src/browser/entry_stacks.js"
+      ]
     }
   }
 }

@@ -56,8 +56,11 @@ these guarantees describe their behaviour together.
   See <<asio-allocation>>; checked by `allocation`.
 . [[asio-invariant-10]]A Promise completes its operation through the bridge
   with its value, or with `promise_rejected` and its reason. Cancellation
-  posts `operation_aborted`; a later settlement cannot complete it again.
-  See <<asio-promises>>; checked by `promise` and `promise_cobalt`.
+  posts `operation_aborted`; a later settlement cannot complete it again. A
+  wait asked of another thread's `io_context` completes there with
+  `other_thread`, posted, no `emscripten::val` crossing threads.
+  See <<asio-promises>>; checked by `promise`, `promise_cobalt` and
+  `other_thread_await`.
 . [[asio-invariant-11]]A pending Promise or event operation owns outstanding work.
   Destroying the context destroys its pending handler without invoking it.
   An event wait also removes its listener. See <<asio-promises>>;

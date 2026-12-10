@@ -21,6 +21,10 @@
 #include <boost/intrusive/avl_set.hpp>
 #include <boost/unordered/unordered_flat_map.hpp>
 
+#ifdef __EMSCRIPTEN_PTHREADS__
+#include <pthread.h>
+#endif
+
 #include <cstdint>
 #include <functional>
 #include <utility>
@@ -133,6 +137,24 @@ public:
 
     /** Destroys the bridge: its functions deliver nothing from now on. */
     ~bridge() override { token_.set("alive", false); }
+
+    /**
+     Whether the calling thread made this bridge, which webcpp's io_context does when it is
+     constructed: the thread whose JavaScript realm holds its functions and its handles, the one
+     thread its waits can be taken on.
+
+     Always true without pthreads, every thread being the one; a member all the same, since with
+     pthreads it reads the bridge's owner.
+
+     @return Whether the calling thread owns the bridge.
+    */
+    [[nodiscard]] bool owned_by_current_thread() const noexcept {  // NOLINT(*-to-static)
+#ifdef __EMSCRIPTEN_PTHREADS__
+        return pthread_equal(owner_, pthread_self()) != 0;
+#else
+        return true;
+#endif
+    }
 
     /**
      Registers r, which must stay alive until it is removed, done, or shut down.
@@ -261,6 +283,10 @@ private:
     // delivery ends and delivering() reads.
     emscripten::val token_;
     std::uint64_t next_ = 1;
+#ifdef __EMSCRIPTEN_PTHREADS__
+    // The thread that made the bridge; immutable, so read from any thread.
+    pthread_t owner_ = pthread_self();
+#endif
 };
 
 }  // namespace webcpp::asio::browser

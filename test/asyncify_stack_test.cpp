@@ -54,11 +54,13 @@ struct reactor_wait {
               },
               0, this)) {
         // Delay entry past the old timer's expiry to pin the measurement-path regression.
+        // clang-format off
         EM_ASM({
             const until = performance.now() + 25;
             while (performance.now() < until) {
             }
         });
+        // clang-format on
     }
 
     // Cancel a pending callback if a timed run returned before the macrotask could execute.

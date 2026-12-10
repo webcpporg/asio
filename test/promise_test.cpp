@@ -5,14 +5,21 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // Promise values, cancellation and lifetime (doc: #asio-promises).
+#include <emscripten/em_js.h>
 #include <boost/core/lightweight_test.hpp>
+#include <webcpp/asio/any_io_executor.hpp>
 #include <webcpp/asio/bind_cancellation_slot.hpp>
 #include <webcpp/asio/bind_executor.hpp>
 #include <webcpp/asio/browser/async_await.hpp>
 #include <webcpp/asio/cancellation_signal.hpp>
+#include <webcpp/asio/defer.hpp>
 #include <webcpp/asio/deferred.hpp>
+#include <webcpp/asio/execution/outstanding_work.hpp>
 #include <webcpp/asio/io_context.hpp>
+#include <webcpp/asio/post.hpp>
+#include <webcpp/asio/prefer.hpp>
 #include <webcpp/asio/steady_timer.hpp>
+#include <webcpp/asio/strand.hpp>
 #include <webcpp/test/browser_values.hpp>
 #include <webcpp/test/exit_status.hpp>
 #ifndef WEBCPP_ASIO_NO_EXCEPTIONS
@@ -29,6 +36,47 @@ using namespace std::chrono_literals;
 using webcpp::asio::browser::async_await;
 namespace error = webcpp::asio::browser::error;
 using emscripten::val;
+
+// clang-format off
+// Counts the calls of Object.prototype.hasOwnProperty that ask for "other_thread" from now
+// (counting 1) or restores it and returns the count (counting 0).
+EM_JS(int, count_other_thread_questions, (int counting), {
+    if (counting) {
+        const original = Object.prototype.hasOwnProperty;
+        globalThis.__webcppOtherThreadQuestions = 0;
+        globalThis.__webcppHasOwnProperty = original;
+        Object.prototype.hasOwnProperty = function(key) {
+            if (key === "other_thread") {
+                globalThis.__webcppOtherThreadQuestions += 1;
+            }
+            return original.call(this, key);
+        };
+        return 0;
+    }
+    Object.prototype.hasOwnProperty = globalThis.__webcppHasOwnProperty;
+    return globalThis.__webcppOtherThreadQuestions;
+});
+// clang-format on
+
+/**
+ A settlement asks nothing of the refusal of another thread's io_context (fix-wave re-review,
+ round 1 Minor 1): the refusal reaches the operation through its own call, so that a settled
+ promise costs no question about it, with pthreads or without.
+*/
+void settlement_asks_nothing_of_a_refusal() {
+    webcpp::asio::io_context io;
+    int called = 0;
+    count_other_thread_questions(1);
+    async_await(io.get_executor(), val::take_ownership(test_promise_after(1, 7, false)),
+                [&](boost::system::error_code ec, const val& value) {
+                    BOOST_TEST(!ec);
+                    BOOST_TEST_EQ(value.as<int>(), 7);
+                    ++called;
+                });
+    io.run();  // lint-run: the test's event loop
+    BOOST_TEST_EQ(count_other_thread_questions(0), 0);
+    BOOST_TEST_EQ(called, 1);
+}
 
 void resolved_and_rejected_promises() {
     webcpp::asio::io_context io;
@@ -50,6 +98,9 @@ void resolved_and_rejected_promises() {
                 });
     io.run();  // lint-run: the test's event loop
     BOOST_TEST_EQ(called, 2);
+    BOOST_TEST_EQ(error::make_error_code(error::other_thread).message(),
+                  "the io_context belongs to another thread: await a promise on the thread that "
+                  "made the io_context");
     BOOST_TEST_EQ(error::category().message(99), "unknown webcpp.asio error");
 }
 
@@ -251,12 +302,138 @@ void associated_executor_keeps_work() {
     BOOST_TEST_EQ(called, 1);
 }
 
+/**
+ Standard-model executors that are not an io_context's own, as the wait's executor and as the
+ handler's associated executor: a type-erased executor, and a strand over one, whose legacy
+ work functions its inner executor lacks. The associated executor's work is held until the
+ completion.
+*/
+void standard_executors_keep_work() {
+    webcpp::asio::io_context source;
+    webcpp::asio::io_context completion;
+    const webcpp::asio::any_io_executor erased = source.get_executor();
+    const auto erased_strand = webcpp::asio::make_strand(erased);
+    const auto completion_strand =
+        webcpp::asio::make_strand(webcpp::asio::any_io_executor(completion.get_executor()));
+    int called = 0;
+    // An executor that already tracks work, a temporary of the call: the wait keeps its own copy.
+    async_await(webcpp::asio::prefer(source.get_executor(),
+                                     webcpp::asio::execution::outstanding_work_t::tracked),
+                val(0), [&](boost::system::error_code ec, const val& value) {
+                    BOOST_TEST(!ec);
+                    BOOST_TEST_EQ(value.as<int>(), 0);
+                    ++called;
+                });
+    async_await(erased, val(1), [&](boost::system::error_code ec, const val& value) {
+        BOOST_TEST(!ec);
+        BOOST_TEST_EQ(value.as<int>(), 1);
+        ++called;
+    });
+    async_await(erased_strand, val(2), [&](boost::system::error_code ec, const val& value) {
+        BOOST_TEST(!ec);
+        BOOST_TEST(erased_strand.running_in_this_thread());
+        BOOST_TEST_EQ(value.as<int>(), 2);
+        ++called;
+    });
+    async_await(source.get_executor(), val(3),
+                webcpp::asio::bind_executor(
+                    completion_strand, [&](boost::system::error_code ec, const val& value) {
+                        BOOST_TEST(!ec);
+                        BOOST_TEST(completion_strand.running_in_this_thread());
+                        BOOST_TEST_EQ(value.as<int>(), 3);
+                        ++called;
+                    }));
+    BOOST_TEST_EQ(completion.poll(), 0U);
+    BOOST_TEST(!completion.stopped());
+    source.run();      // lint-run: settle the operations and queue the strand's completion
+    completion.run();  // lint-run: deliver without restarting the associated context
+    BOOST_TEST_EQ(called, 4);
+    BOOST_TEST(completion.stopped());
+}
+
+/** A legacy-model executor over an io_context's, which counts its outstanding work. */
+class legacy_executor {
+public:
+    legacy_executor(webcpp::asio::io_context& context, int& started, int& finished) noexcept
+        : context_(&context), started_(&started), finished_(&finished) {}
+
+    [[nodiscard]] webcpp::asio::io_context& context() const noexcept { return *context_; }
+
+    void on_work_started() const noexcept {
+        ++*started_;
+        context_->get_executor().on_work_started();
+    }
+
+    void on_work_finished() const noexcept {
+        ++*finished_;
+        context_->get_executor().on_work_finished();
+    }
+
+    template <class Function, class Allocator>
+    void dispatch(Function&& function, const Allocator& allocator) const {
+        context_->get_executor().dispatch(std::forward<Function>(function), allocator);
+    }
+
+    template <class Function, class Allocator>
+    void post(Function&& function, const Allocator& allocator) const {
+        context_->get_executor().post(std::forward<Function>(function), allocator);
+    }
+
+    template <class Function, class Allocator>
+    void defer(Function&& function, const Allocator& allocator) const {
+        context_->get_executor().defer(std::forward<Function>(function), allocator);
+    }
+
+    bool operator==(const legacy_executor& other) const noexcept = default;
+
+private:
+    webcpp::asio::io_context* context_;
+    int* started_;
+    int* finished_;
+};
+
+/** A handler whose associated executor is of the legacy model: its work is counted. */
+void legacy_associated_executor_keeps_work() {
+    webcpp::asio::io_context source;
+    webcpp::asio::io_context completion;
+    int started = 0;
+    int finished = 0;
+    int called = 0;
+    async_await(source.get_executor(), val(4),
+                webcpp::asio::bind_executor(legacy_executor(completion, started, finished),
+                                            [&](boost::system::error_code ec, const val& value) {
+                                                BOOST_TEST(!ec);
+                                                BOOST_TEST_EQ(value.as<int>(), 4);
+                                                ++called;
+                                            }));
+    BOOST_TEST_GE(started, 1);
+    BOOST_TEST_EQ(completion.poll(), 0U);
+    BOOST_TEST(!completion.stopped());
+    source.run();      // lint-run: settle the operation and queue its completion
+    completion.run();  // lint-run: deliver without restarting the associated context
+    BOOST_TEST_EQ(called, 1);
+    BOOST_TEST_EQ(started, finished);
+
+    // The executor is a whole legacy executor: post and defer reach its context too.
+    int ran = 0;
+    legacy_executor const executor(completion, started, finished);
+    webcpp::asio::post(executor, [&] { ++ran; });
+    webcpp::asio::defer(executor, [&] { ++ran; });
+    completion.restart();
+    completion.run();  // lint-run: run the posted and the deferred function
+    BOOST_TEST_EQ(ran, 2);
+    BOOST_TEST_EQ(started, finished);
+}
+
 }  // namespace
 
 int main() {
+    standard_executors_keep_work();
+    legacy_associated_executor_keeps_work();
     associated_executor_keeps_work();
     associated_executor_receives_success();
     resolved_and_rejected_promises();
+    settlement_asks_nothing_of_a_refusal();
     completion_tokens_work();
     for (const auto kind : {
              webcpp::asio::cancellation_type::terminal,

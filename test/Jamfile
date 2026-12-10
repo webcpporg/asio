@@ -102,6 +102,17 @@ for local test in $(browser-tests)
     .asyncify += $(test)_asyncify $(test)_asyncify_no_exceptions ;
 }
 
+# The same tests built for threads, on the main thread under node: the lane
+# browser-threads, which the CI runs with threading=multi
+# (tools/ci/matrix.py, OWN_LANE_OPTIONS).
+local browser-threads ;
+for local test in $(browser-tests)
+{
+    browser-threads += $(test) $(test)_no_exceptions $(test)_asyncify
+      $(test)_asyncify_no_exceptions ;
+}
+webcpp.lane browser-threads : $(browser-threads) : emscripten ;
+
 # The bridge's JavaScript calls native stack helpers that a release link, at
 # -O3, drops unless asio exports them (build.jam). A debug link, at -O0,
 # keeps more of the runtime, which can hide a missing one, and the emscripten
@@ -147,6 +158,29 @@ for local suspend in jspi asyncify
     }
 }
 
+# The run family refuses a call from an export listed for suspension while
+# another of the module's entry stacks is suspended or runs below it, on both
+# variants, with and without exceptions, with assertions on and off.
+for local suspend in jspi asyncify
+{
+    for local handling in on off
+    {
+        local name = suspended_entry_$(suspend)_exceptions_$(handling) ;
+        local requirements = <webcpp-suspend>$(suspend) <exception-handling>$(handling)
+          <webcpp-suspend>jspi:<linkflags>-sJSPI_EXPORTS=test_listed_run
+          <webcpp-suspend>jspi:<linkflags>-sJSPI_IMPORTS=test_wait_listed
+          <webcpp-suspend>asyncify:<linkflags>-sEXPORTED_RUNTIME_METHODS=ccall ;
+        webcpp.run $(name) : suspended_entry_test.cpp
+          : <define>BOOST_ENABLE_ASSERT_HANDLER $(requirements) : emscripten ;
+        webcpp.run $(name)_disabled : suspended_entry_test.cpp
+          : <define>BOOST_DISABLE_ASSERTS $(requirements) : emscripten ;
+        if $(suspend) = asyncify
+        {
+            .asyncify += $(name) $(name)_disabled ;
+        }
+    }
+}
+
 # The run family keeps Boost's meaning natively too, where it is Boost's own.
 webcpp.run run_family_native : run_family_test.cpp : : native ;
 webcpp.run timers_native : timers_test.cpp : <library>/webcpp/beast//beast : native ;
@@ -181,6 +215,29 @@ webcpp.run exceptions : exceptions_test.cpp
 webcpp.run exceptions_asyncify : exceptions_test.cpp
   : <exception-handling>on <webcpp-suspend>asyncify : emscripten ;
 .asyncify += exceptions_asyncify ;
+
+# Under Asyncify, an Emscripten without its internal dynCalls table: the run
+# family's admission refuses the run and says why, never a JavaScript
+# exception into C++ (crypto's ruling R2), with exceptions on and off.
+for local handling in on off
+{
+    webcpp.run entry_stack_without_dyncalls_exceptions_$(handling)
+      : entry_stack_without_dyncalls_test.cpp
+      : <webcpp-suspend>asyncify <exception-handling>$(handling)
+        <define>BOOST_DISABLE_ASSERTS
+      : emscripten ;
+    .asyncify += entry_stack_without_dyncalls_exceptions_$(handling) ;
+}
+
+# A program that links dynamically (-sMAIN_MODULE=2, every object built with
+# <webcpp-position-independent>on) loads and runs under Asyncify with
+# exceptions in release, where the dynamic linker makes a WebAssembly function
+# of each JavaScript import whose address it takes, from its signature.
+webcpp.run main_module_asyncify_release : main_module_test.cpp
+  : <webcpp-suspend>asyncify <exception-handling>on <variant>release
+    <webcpp-position-independent>on <linkflags>-sMAIN_MODULE=2
+  : emscripten ;
+.asyncify += main_module_asyncify_release ;
 
 # Each suspension of the run family under Asyncify leaves half of the stack
 # Asyncify saves it in, measured exactly, with exceptions and without them,
@@ -239,6 +296,130 @@ webcpp.run-fail return_after_suspension_asyncify : return_after_suspension_test.
 .asyncify += never_finishes_asyncify return_after_suspension_asyncify ;
 
 .asyncify += ssl_asyncify ssl_asyncify_no_exceptions ;
+
+# The bridge with its state at or above 2 GB, which a signed 32-bit number
+# reads as negative: memory growing to 4 GB, 2 GB reserved first, then an
+# event wait and a promise wait.
+local high-memory = <linkflags>-sALLOW_MEMORY_GROWTH=1 <linkflags>-sMAXIMUM_MEMORY=4GB ;
+webcpp.run high_memory : high_memory_test.cpp : $(high-memory) : emscripten ;
+webcpp.run high_memory_no_exceptions : high_memory_test.cpp
+  : $(high-memory) <exception-handling>off : emscripten ;
+webcpp.run high_memory_asyncify : high_memory_test.cpp
+  : $(high-memory) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run high_memory_asyncify_no_exceptions : high_memory_test.cpp
+  : $(high-memory) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += high_memory_asyncify high_memory_asyncify_no_exceptions ;
+
+# A worker's io_context awaits promises its own JavaScript settles, a
+# macrotask's and crypto.subtle's among them, under node, on both variants;
+# the browser lane runs the same program in Chrome's workers.
+local worker-promises = <threading>multi <linkflags>-sPTHREAD_POOL_SIZE=1 ;
+webcpp.run worker_promises : browser/worker_promise_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_promises_no_exceptions : browser/worker_promise_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_promises_asyncify : browser/worker_promise_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_promises_asyncify_no_exceptions : browser/worker_promise_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_promises_asyncify worker_promises_asyncify_no_exceptions ;
+
+# browser::async_await on the main thread with the executor of an io_context a
+# worker made completes there with other_thread, posted, no emscripten::val
+# crossing threads (final review A, M3), in debug and release, on both variants,
+# with exceptions on and off.
+webcpp.run other_thread_await : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug : emscripten ;
+webcpp.run other_thread_await_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <exception-handling>off : emscripten ;
+webcpp.run other_thread_await_asyncify : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <webcpp-suspend>asyncify : emscripten ;
+webcpp.run other_thread_await_asyncify_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>debug <webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
+.asyncify += other_thread_await_asyncify other_thread_await_asyncify_no_exceptions ;
+webcpp.run other_thread_await_release : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release : emscripten ;
+webcpp.run other_thread_await_release_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <exception-handling>off : emscripten ;
+webcpp.run other_thread_await_release_asyncify : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <webcpp-suspend>asyncify : emscripten ;
+webcpp.run other_thread_await_release_asyncify_no_exceptions : browser/other_thread_await_program.cpp
+  : $(worker-promises) <variant>release <webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
+.asyncify += other_thread_await_release_asyncify other_thread_await_release_asyncify_no_exceptions ;
+
+# A pthread entry whose io_context waits returns its own value to
+# pthread_join, on both variants.
+webcpp.run worker_return : browser/worker_return_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_return_no_exceptions : browser/worker_return_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_return_asyncify : browser/worker_return_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_return_asyncify_no_exceptions : browser/worker_return_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_return_asyncify worker_return_asyncify_no_exceptions ;
+
+# Under Asyncify, another module's exports instrumented after the program's, as
+# a side module's are, leave the refusal reading the program's own dynCall_*
+# exports: a run inside a try block, whose JavaScript exception handling calls
+# them, runs.
+webcpp.run side_exports_asyncify : side_exports_test.cpp
+  : <webcpp-suspend>asyncify <define>BOOST_ENABLE_ASSERT_HANDLER : emscripten ;
+.asyncify += side_exports_asyncify ;
+
+# Threads whose entries return at once, joined and their memory overwritten by
+# main, in both variants: nothing of the runtime reads a thread's stack after
+# its joiner may have freed it.
+for local suspend in jspi asyncify
+{
+    for local handling in on off
+    {
+        local name = thread_exit_$(suspend)_exceptions_$(handling) ;
+        webcpp.run $(name) : browser/thread_exit_program.cpp
+          : $(worker-promises) <webcpp-suspend>$(suspend) <exception-handling>$(handling)
+          : emscripten ;
+        if $(suspend) = asyncify
+        {
+            .asyncify += $(name) ;
+        }
+    }
+}
+
+# Under JSPI, a pthread's entry suspended in an import the program lists for
+# suspension (-sJSPI_IMPORTS) refuses a run from an export listed for
+# suspension that its worker's event calls; under Asyncify, the export called
+# through ccall from JavaScript the entry calls is refused; with and without
+# exceptions.
+for local handling in on off
+{
+    local requirements = $(worker-promises) <exception-handling>$(handling)
+      <define>BOOST_ENABLE_ASSERT_HANDLER
+      <webcpp-suspend>jspi:<linkflags>-sJSPI_EXPORTS=test_listed_run
+      <webcpp-suspend>jspi:<linkflags>-sJSPI_IMPORTS=test_wait_listed
+      <webcpp-suspend>asyncify:<linkflags>-sEXPORTED_RUNTIME_METHODS=ccall ;
+    webcpp.run suspended_entry_worker_exceptions_$(handling)
+      : browser/suspended_entry_worker_program.cpp : $(requirements) : emscripten ;
+    webcpp.run suspended_entry_worker_asyncify_exceptions_$(handling)
+      : browser/suspended_entry_worker_program.cpp
+      : $(requirements) <webcpp-suspend>asyncify : emscripten ;
+    .asyncify += suspended_entry_worker_asyncify_exceptions_$(handling) ;
+}
+
+# A worker's wait that the main thread's poll rejects returns an error to the
+# worker, which waits again, on both variants.
+webcpp.run worker_poll_failure : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) : emscripten ;
+webcpp.run worker_poll_failure_no_exceptions : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <exception-handling>off : emscripten ;
+webcpp.run worker_poll_failure_asyncify : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_poll_failure_asyncify_no_exceptions
+  : browser/worker_poll_failure_program.cpp
+  : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_poll_failure_asyncify worker_poll_failure_asyncify_no_exceptions ;
+
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 
 webcpp.run ssl : ssl_test.cpp : <library>/webcpp/asio//openssl-tests

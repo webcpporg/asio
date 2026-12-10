@@ -87,8 +87,10 @@ struct throwing_move {
     void operator()() const { ++*calls; }
 };
 
+// clang-format off
 EM_ASYNC_JS(void, settle_move_failure, (),
             { await new Promise(function(resolve) { setTimeout(resolve, 30); }); });
+// clang-format on
 }  // namespace
 
 // These are the linker's required ABI spellings, used only by this fixture.
