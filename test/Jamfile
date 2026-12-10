@@ -103,13 +103,23 @@ for local test in $(browser-tests)
 }
 
 # The same tests built for threads, on the main thread under node: the lane
-# browser-threads, which the CI runs with threading=multi
-# (tools/ci/matrix.py, OWN_LANE_OPTIONS).
+# browser-threads. They are programs of their own, since a lane takes the ones
+# it names out of the emscripten lane.
 local browser-threads ;
 for local test in $(browser-tests)
 {
-    browser-threads += $(test) $(test)_no_exceptions $(test)_asyncify
-      $(test)_asyncify_no_exceptions ;
+    local requirements = <threading>multi ;
+    if $(test) = timers { requirements += <library>/webcpp/beast//beast ; }
+    local name = $(test)_threaded ;
+    webcpp.run $(name) : $(test)_test.cpp : $(requirements) : emscripten ;
+    webcpp.run $(name)_no_exceptions : $(test)_test.cpp
+      : $(requirements) <exception-handling>off : emscripten ;
+    webcpp.run $(name)_asyncify : $(test)_test.cpp
+      : $(requirements) <webcpp-suspend>asyncify : emscripten ;
+    webcpp.run $(name)_asyncify_no_exceptions : $(test)_test.cpp
+      : $(requirements) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+    browser-threads += $(name) $(name)_no_exceptions $(name)_asyncify
+      $(name)_asyncify_no_exceptions ;
 }
 webcpp.lane browser-threads : $(browser-threads) : emscripten ;
 
