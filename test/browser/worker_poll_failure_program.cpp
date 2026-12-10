@@ -7,8 +7,9 @@
 // A worker's wait that the main thread's poll rejects returns an error to the worker, which
 // waits again, rather than leaving the worker suspended: the SDK's poll is wrapped to reject the
 // first wait with a timeout once the worker started, and the worker's timer still fires.
+#include "worker_wait.hpp"
+
 #include <webcpp/asio/io_context.hpp>
-#include <webcpp/asio/steady_timer.hpp>
 #include <webcpp/test/exit_status.hpp>
 
 #include <emscripten.h>
@@ -17,46 +18,35 @@
 
 #include <atomic>
 #include <cerrno>
-#include <chrono>
 #include <cstdio>
 
 namespace {
 struct results {
     std::atomic<int> done{0};
-    int fired = 0;
+    std::atomic<int> rejected{0};
+    bool fired = false;
 };
 
 void* run_worker(void* pointer) {
     auto& result = *static_cast<results*>(pointer);
     webcpp::asio::io_context io;
-    webcpp::asio::steady_timer timer(io, std::chrono::milliseconds(20));
-    timer.async_wait([&](boost::system::error_code ec) {
-        if (!ec) {
-            ++result.fired;
-        }
-    });
-    io.run();  // lint-run: the worker's own context, whose first wait is rejected
+    // Until a run whose wait was rejected: that run's timer fires only if it waits again.
+    result.fired = webcpp::test::run_timer_until(io, result.rejected);
     result.done.store(1);
     return nullptr;
 }
 
 // clang-format off
 // From now on, the first wait with a timeout, the worker's (main waits in JavaScript alone),
-// is rejected.
-EM_JS(void, reject_next_wait, (), {
+// is rejected, and sets rejected to 1.
+EM_JS(void, reject_next_wait, (std::atomic<int>* rejected), {
     const original = doPollAsync;
-    Module['webcppRejectedWaits'] = 0;
     doPollAsync = (descriptors, count, timeout) => {
-        if (timeout > 0 && Module['webcppRejectedWaits'] === 0) {
-            Module['webcppRejectedWaits'] = 1;
+        if (timeout > 0 && Atomics.compareExchange(HEAP32, rejected >>> 2, 0, 1) === 0) {
             return Promise.reject(new Error('a rejected wait'));
         }
         return original(descriptors, count, timeout);
     };
-});
-
-EM_JS(int, rejected_waits, (), {
-    return Module['webcppRejectedWaits'];
 });
 
 EM_ASYNC_JS(void, wait_worker, (const void* done), {
@@ -75,7 +65,7 @@ EM_ASYNC_JS(void, settle, (),
 
 int main() {
     results result;
-    reject_next_wait();
+    reject_next_wait(&result.rejected);
     pthread_t thread{};
     BOOST_TEST_EQ(pthread_create(&thread, nullptr, run_worker, &result), 0);
     wait_worker(&result.done);
@@ -87,8 +77,8 @@ int main() {
         }
     }
     BOOST_TEST_EQ(joined, 0);
-    BOOST_TEST_EQ(rejected_waits(), 1);
-    BOOST_TEST_EQ(result.fired, 1);
+    BOOST_TEST_EQ(result.rejected.load(), 1);
+    BOOST_TEST(result.fired);
     std::printf("worker poll failure complete\n");
     return webcpp::test::exit_status(boost::report_errors());
 }

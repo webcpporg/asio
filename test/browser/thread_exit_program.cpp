@@ -15,18 +15,15 @@
 // - exited: entries that call pthread_exit themselves, each joined;
 // - cancelled: entries cancelled at a cancellation point, each joined;
 // - detached: detached entries that return at once, their blocks freed by the main thread once it
-//   runs its event loop, which a timer of an io_context lets it do.
-#include <webcpp/asio/io_context.hpp>
-#include <webcpp/asio/steady_timer.hpp>
+//   runs its event loop.
 #include <webcpp/test/exit_status.hpp>
 
+#include <emscripten.h>
 #include <pthread.h>
 #include <boost/core/lightweight_test.hpp>
-#include <boost/system/error_code.hpp>
 
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -98,6 +95,14 @@ int joined(void* (*entry)(void*), bool cancel, void const* expected) {
     return matched;
 }
 
+// A turn of the main thread's event loop, through JavaScript's timer: an io_context's run for a
+// timer that has expired, or is about to, returns without one.
+// clang-format off
+EM_ASYNC_JS(void, turn_event_loop, (), {
+    await new Promise(function(resolve) { setTimeout(resolve, 1); });
+});
+// clang-format on
+
 /**
  Detached threads, each freed by the main thread's event loop before the next starts. The group
  checks that detached threads still start, end and are freed under asio's start; the race itself
@@ -105,7 +110,6 @@ int joined(void* (*entry)(void*), bool cancel, void const* expected) {
  so no allocation of main's can overtake a detached thread's end here).
 */
 void detached() {
-    webcpp::asio::io_context io;
     for (int index = 0; index != detached_threads; ++index) {
         pthread_attr_t attributes{};
         pthread_attr_init(&attributes);
@@ -120,10 +124,7 @@ void detached() {
             if (detached_done.load() == index + 1) {
                 ++after;
             }
-            webcpp::asio::steady_timer timer(io, std::chrono::milliseconds(1));
-            timer.async_wait([](boost::system::error_code const&) {});
-            io.restart();
-            io.run();  // lint-run: the main thread's event loop, which frees the detached block
+            turn_event_loop();
             overwrite_freed_block();
         }
         if (after != 2) {
