@@ -6,6 +6,8 @@
 
 // The worker waits in the real reactor. Timer completion crosses to the browser main
 // executor, touches the DOM and posts back to wake the original worker context.
+#include "worker_wait.hpp"
+
 #include <webcpp/asio/browser/main_thread_context.hpp>
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/test/exit_status.hpp>
@@ -64,6 +66,7 @@ struct tracking_allocator {
 struct results {
     webcpp::asio::browser::main_thread_context main;
     std::atomic<int> done{0};
+    std::atomic<int> waited{0};
     std::atomic<int> errors{0};
     int callbacks = 0;
     int cancellations = 0;
@@ -72,6 +75,12 @@ struct results {
 void* run_worker(void* pointer) {
     auto& result = *static_cast<results*>(pointer);
     webcpp::asio::io_context io;
+    // The wait that run.mjs looks for: the run below may find each of its handlers ready, and then
+    // never waits.
+    if (!webcpp::test::run_timer_until(io, result.waited)) {
+        ++result.errors;
+    }
+    io.restart();
     auto work = webcpp::asio::make_work_guard(io);
     int returned = 0;
     const auto return_to_worker = [&] {
@@ -139,6 +148,7 @@ EM_ASYNC_JS(void, settle, (),
 
 int main() {
     results result;
+    webcpp::test::see_worker_wait(&result.waited);
     pthread_t thread{};
     BOOST_TEST_EQ(pthread_create(&thread, nullptr, run_worker, &result), 0);
     wait_worker(&result.done);

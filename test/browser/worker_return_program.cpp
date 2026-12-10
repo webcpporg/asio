@@ -7,8 +7,9 @@
 // A pthread entry whose io_context waits for a timer, which suspends the worker, returns its own
 // value to pthread_join, in both variants: a program that links asio keeps a thread's raw return
 // value across a suspension (test/browser/probes/pthread_return.cpp is the SDK's own behaviour).
+#include "worker_wait.hpp"
+
 #include <webcpp/asio/io_context.hpp>
-#include <webcpp/asio/steady_timer.hpp>
 #include <webcpp/test/exit_status.hpp>
 
 #include <emscripten.h>
@@ -17,25 +18,19 @@
 
 #include <atomic>
 #include <cerrno>
-#include <chrono>
 #include <cstdio>
 
 namespace {
 struct results {
     std::atomic<int> done{0};
-    int fired = 0;
+    std::atomic<int> waited{0};
+    bool fired = false;
 };
 
 void* run_worker(void* pointer) {
     auto& result = *static_cast<results*>(pointer);
     webcpp::asio::io_context io;
-    webcpp::asio::steady_timer timer(io, std::chrono::milliseconds(20));
-    timer.async_wait([&](boost::system::error_code ec) {
-        if (!ec) {
-            ++result.fired;
-        }
-    });
-    io.run();  // lint-run: the worker's own context, which waits for the timer
+    result.fired = webcpp::test::run_timer_until(io, result.waited);
     result.done.store(1);
     return pointer;
 }
@@ -57,6 +52,7 @@ EM_ASYNC_JS(void, settle, (),
 
 int main() {
     results result;
+    webcpp::test::see_worker_wait(&result.waited);
     pthread_t thread{};
     BOOST_TEST_EQ(pthread_create(&thread, nullptr, run_worker, &result), 0);
     wait_worker(&result.done);
@@ -69,7 +65,8 @@ int main() {
         }
     }
     BOOST_TEST_EQ(joined, 0);
-    BOOST_TEST_EQ(result.fired, 1);
+    BOOST_TEST_EQ(result.waited.load(), 1);
+    BOOST_TEST(result.fired);
     BOOST_TEST(value == &result);
     std::printf("worker return complete\n");
     return webcpp::test::exit_status(boost::report_errors());
