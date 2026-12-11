@@ -46,9 +46,9 @@ these guarantees describe their behaviour together.
 . [[asio-invariant-8]]Boost's timers and Beast's timeouts complete through
   the reactor on both targets. Timer cancellation retains Boost's semantics,
   including cancellation of an individual wait through its associated slot.
-  On Emscripten a wait sleeps whole milliseconds, rounded up.
-  See <<asio-timers>>; checked by `timers`, `short_waits` and
-  `worker_short_waits`.
+  On Emscripten a wait of any context sleeps whole milliseconds, rounded up.
+  See <<asio-timers>>; checked by `timers`, `short_waits`,
+  `worker_short_waits` and `worker_context_waits`.
 . [[asio-invariant-9]]Within the allocation scenarios and platform limits in
   <<asio-allocation>>, context services use the context's allocator; operation
   storage uses the handler's associated allocator. Supplying one does not

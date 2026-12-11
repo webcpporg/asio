@@ -84,12 +84,18 @@ Do not infer the full application matrix from a timer or TLS witness.
   `poll` or `dispatch` from a JavaScript event: a library is given an
   executor, and a program's own `run` says why after `lint-run:`.
 - **The reactor waits whole milliseconds on Emscripten** (`doc/timers.adoc`,
-  `#asio-timers-resolution`): `detail::browser_waits`, a member of the
-  `io_context`, adds to the reactor a timer queue that holds no timer and
-  rounds the wait up. It has the last word because the pinned backend asks
-  its queues from the last added to the first (`timer_queue_set`), and it is
-  added before any other. `short_waits` fails if an update of the backend
-  changes that order.
+  `#asio-timers-resolution`), in every context, because each gets its reactor
+  from the backend's `use_service`, which `detail/browser_reactor_fwd.hpp`
+  specializes for the reactor, outside the generated files: it makes a
+  `detail::browser_reactor`, which holds a timer queue with no timer that
+  rounds the wait up. The queue has the last word because the pinned backend
+  asks its queues from the last added to the first (`timer_queue_set`), and
+  it is added before any other. `backend_select.hpp` declares the
+  specialization, so a source that includes the backend before it does not
+  compile. An update of the backend that changes the function's signature does
+  not compile either; one that changes the queues' order fails `short_waits`,
+  and one whose contexts make their reactors otherwise,
+  `worker_context_waits`.
 - **The bridge only posts.** Delivering a browser event looks its
   registration up and posts its handler to the `io_context`; it never polls,
   runs or dispatches. While `run` is suspended, an event sees

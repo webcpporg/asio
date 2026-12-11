@@ -18,7 +18,7 @@ Changes prepared for the first WebCPP release.
 * *Breaking change:* Removed `/webcpp/asio//cobalt` and `cobalt_ssl`; link `/webcpp/cobalt//cobalt` or `cobalt_ssl`.
 * *Breaking change:* Changed builds outside b2: link `src/browser/entry_stacks.js` with `--js-library`, and with pthreads pass `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create`.
 * Fixed browser runs from a suspendable export while another entry stack is suspended or runs below it: they are refused instead of corrupting memory.
-* Fixed browser timers spinning for their last millisecond: they sleep, up to 1 ms late, and a page's repeated timer waits at least the browser's 4 ms.
+* Fixed browser timers spinning for their last millisecond, in every context: they sleep, up to 1 ms late, and a page's repeated timer waits at least the browser's 4 ms.
 * Fixed browser waits and turn budgets so worker proxy messages and a worker's own Promises complete, and posted completions after JavaScript reentry with concurrency hint one.
 * Changed Asyncify browser threads to end through `pthread_exit` when their entry returns, even with a pending keepalive.
 * Changed `browser::async_await` to accept a strand over `any_io_executor` and to refuse another thread's `io_context` with `other_thread`.

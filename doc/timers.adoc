@@ -47,8 +47,10 @@ include::{library-root}/test/timers_test.cpp[tag=slot-cancellation,indent=0]
 JavaScript's timers count whole milliseconds, and so does Emscripten's
 `poll`, in which the reactor waits.
 
-*On Emscripten an `io_context` sleeps whole milliseconds, rounded up: a timer,
-and a deadline of the run family, is up to 1 ms late and never early.* A timer
+*On Emscripten every context sleeps whole milliseconds, rounded up: a timer,
+and a deadline of the run family, is up to 1 ms late and never early.* That is
+an `io_context` and, in a threaded build, a `thread_pool`, the
+`system_context` and a `cobalt::thread` too, whatever the timer's clock. A timer
 of 100 microseconds sleeps 1 ms, and one of 5.5 ms sleeps 6: the program is
 suspended meanwhile, and the event loop turns. A timer that has already
 expired fires without sleeping.
@@ -63,16 +65,19 @@ posted, not given a short timer.
 
 Emscripten 6.0.11's own `select` rounds down, so that a wait of less than 1 ms
 would return at once and the reactor would ask again, the event loop never
-turning, until the time had passed. asio's contexts round each wait up before
-they call it; a program's own call of `select` is not changed. Nor are the
-waits of other contexts, those of `thread_pool` and `cobalt::thread` in a
-threaded build, which still poll through the last part of a millisecond.
+turning, until the time had passed. The reactor that asio gives each context
+rounds its waits up before it calls `select`; a program's own call of it is not
+changed.
 
 _Held by_ `short_waits`, in each variant, under node with exceptions and
 without, and in a page: a timer and a deadline never ask the reactor for less
 time than is left, the page's `setTimeout` runs while they wait, and a wait of
-0, which `poll` makes, never sleeps. And by `worker_short_waits`, the same of a
-worker's timer.
+0, which `poll` makes, never sleeps. By `worker_short_waits`, the same of a
+worker's timer. And by `worker_context_waits`, under node and in a page: the
+reactors of a `thread_pool`, of the `system_context` and of the backend's own
+`io_context`, which a `cobalt::thread` runs, ask `select` for whole
+milliseconds alone, for timers of three clocks and for the deadline of
+`run_for`.
 
 [#asio-timers-beast]
 === Beast's timeouts

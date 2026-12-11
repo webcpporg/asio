@@ -499,10 +499,11 @@ webcpp.run worker_context_waits : browser/worker_context_waits_program.cpp
 webcpp.run worker_context_waits_no_exceptions : browser/worker_context_waits_program.cpp
   : $(context-waits) <exception-handling>off : emscripten ;
 webcpp.run worker_context_waits_asyncify : browser/worker_context_waits_program.cpp
-  : $(context-waits) <webcpp-suspend>asyncify : emscripten ;
+  : $(context-waits) <toolset>emscripten:<webcpp-suspend>asyncify : emscripten ;
 webcpp.run worker_context_waits_asyncify_no_exceptions
   : browser/worker_context_waits_program.cpp
-  : $(context-waits) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+  : $(context-waits) <toolset>emscripten:<webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
 .asyncify += worker_context_waits_asyncify worker_context_waits_asyncify_no_exceptions ;
 
 webcpp.lane asyncify : $(.asyncify) : emscripten ;

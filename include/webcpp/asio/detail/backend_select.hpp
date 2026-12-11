@@ -47,6 +47,9 @@ namespace asio_backend = ::boost::asio;
 #endif
 #endif
 #include <webcpp/asio/detail/backend/detail/config.hpp>
+#ifdef WEBCPP_TARGET_EMSCRIPTEN
+#include <webcpp/asio/detail/browser_reactor_fwd.hpp>
+#endif
 #endif
 
 namespace webcpp::asio {

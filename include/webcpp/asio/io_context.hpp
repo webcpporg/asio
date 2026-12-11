@@ -13,9 +13,9 @@
 #ifdef WEBCPP_TARGET_EMSCRIPTEN
 #include <webcpp/asio/browser/bridge.hpp>
 #include <webcpp/asio/detail/browser_imports.hpp>
-#include <webcpp/asio/detail/browser_waits.hpp>
 #include <webcpp/asio/detail/flag_scope.hpp>
 
+#include WEBCPP_ASIO_BACKEND_HEADER(detail/timer_scheduler.hpp)
 #include <boost/assert.hpp>
 #ifdef __EMSCRIPTEN_PTHREADS__
 #include <emscripten/threading.h>
@@ -354,14 +354,23 @@ private:
         return options;
     }
 
+#ifdef WEBCPP_TARGET_EMSCRIPTEN
+    using reactor = ::webcpp::asio_backend::detail::timer_scheduler;
+
+    /** Makes context's reactor, if it has none, and has its scheduler wait on it. */
+    static reactor& started_reactor(::webcpp::asio_backend::execution_context& context) {
+        auto& made = ::webcpp::asio_backend::use_service<reactor>(context);
+        made.init_task();
+        return made;
+    }
+#endif
+
     io_context_options options_;
 #ifdef WEBCPP_TARGET_EMSCRIPTEN
-    // Its construction makes the reactor, which the scheduler then waits on, so a run with work
-    // and no timer of the program's own suspends in select, which a post wakes, rather than in
-    // ::pause(), which nothing wakes (measured with Emscripten 6.0.11; test/reactor_test.cpp
-    // fails without it). The reactor's waits are rounded up to whole milliseconds, since one
-    // under a millisecond would poll instead of suspending (test/short_waits_test.cpp).
-    detail::browser_waits waits_{*this};
+    // Made here, so that a run with work and no timer of the program's own suspends in select,
+    // which a post wakes, rather than in ::pause(), which nothing wakes (measured with Emscripten
+    // 6.0.11; test/reactor_test.cpp fails without it).
+    reactor& reactor_ = started_reactor(*this);
     // The bridge whose deliveries the run family refuses to run inside, looked up once.
     browser::bridge& bridge_ = ::webcpp::asio_backend::use_service<browser::bridge>(*this);
 #ifdef __EMSCRIPTEN_PTHREADS__
