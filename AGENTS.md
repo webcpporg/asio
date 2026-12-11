@@ -91,8 +91,14 @@ Do not infer the full application matrix from a timer or TLS witness.
   rounds the wait up. The queue has the last word because the pinned backend
   asks its queues from the last added to the first (`timer_queue_set`), and
   it is added before any other. `backend_select.hpp` declares the
-  specialization, so a source that includes the backend before it does not
-  compile. An update of the backend that changes the function's signature does
+  specialization. A source that includes a generated header that uses the
+  function (`detail/backend/io_context.hpp`, `steady_timer.hpp`) before an
+  asio header does not compile ("explicit specialization ... after
+  instantiation"). One that names the generated headers alone, never an asio
+  header, compiles and links without a word, and where the generic function
+  is inlined its contexts get the backend's plain reactor (105 waits of a part
+  of a millisecond in a release build, tried on 2026-12-11): such a source is
+  unsupported, and none of webcpp's is one. An update of the backend that changes the function's signature does
   not compile either; one that changes the queues' order fails `short_waits`,
   and one whose contexts make their reactors otherwise,
   `worker_context_waits`.

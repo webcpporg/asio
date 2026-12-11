@@ -22,8 +22,11 @@ WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 
  Tip: the specialization is declared before anything could instantiate the generic function,
  because backend_select.hpp, without which no header of asio reaches the backend, includes this.
- A source that includes the backend first does not compile. The definition is the program's one
- (browser/src.hpp).
+ A source that includes a generated header that uses the function (detail/backend/io_context.hpp)
+ before an asio header does not compile; one that names the generated headers alone compiles,
+ and where the generic function is inlined its contexts get the backend's plain reactor, which is
+ why such a source is unsupported. The definition is the program's one (browser/src.hpp), and a
+ program without it fails to link on this function.
 
  @param context The context.
  @return The context's reactor, made if it had none.

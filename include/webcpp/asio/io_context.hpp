@@ -369,7 +369,8 @@ private:
 #ifdef WEBCPP_TARGET_EMSCRIPTEN
     // Made here, so that a run with work and no timer of the program's own suspends in select,
     // which a post wakes, rather than in ::pause(), which nothing wakes (measured with Emscripten
-    // 6.0.11; test/reactor_test.cpp fails without it).
+    // 6.0.11; test/reactor_test.cpp fails without it). Never read: kept for its initialization,
+    // which runs in member order in every constructor.
     reactor& reactor_ = started_reactor(*this);
     // The bridge whose deliveries the run family refuses to run inside, looked up once.
     browser::bridge& bridge_ = ::webcpp::asio_backend::use_service<browser::bridge>(*this);
