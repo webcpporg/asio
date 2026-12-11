@@ -200,6 +200,9 @@ def outputs(boost: Path) -> dict[str, str]:
                     "#include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)\n"
                     "#include WEBCPP_ASIO_BACKEND_HEADER(experimental/promise.hpp)\n" + selection
                 )
+            elif name == "file_base.hpp":
+                # Nor does this one, on Windows: SEEK_SET and its like.
+                selection = "#include <cstdio>\n" + selection
             declaration = f"namespace {public} {{ using namespace {backend}; }}\n"
         if name in LOCAL_SOCKET_HEADERS:
             selection = (

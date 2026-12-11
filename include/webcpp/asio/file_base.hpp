@@ -6,6 +6,7 @@
 #ifndef WEBCPP_ASIO_FORWARD_FILE_BASE_HPP
 #define WEBCPP_ASIO_FORWARD_FILE_BASE_HPP
 #include <webcpp/asio/config.hpp>
+#include <cstdio>
 #include WEBCPP_ASIO_BACKEND_HEADER(file_base.hpp)
 
 namespace webcpp::asio { using namespace ::webcpp::asio_backend; }

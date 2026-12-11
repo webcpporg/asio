@@ -731,7 +731,7 @@
   "include/webcpp/asio/experimental/promise.hpp": "7549c4e12307d2340da274b18ce4dc17d0ad4bd8b304b6cd7cd626c088773eac",
   "include/webcpp/asio/experimental/use_coro.hpp": "64191cfb261e8b603d5fc4040cf7e3848ed75cf789b9a79425352e55efff024b",
   "include/webcpp/asio/experimental/use_promise.hpp": "293bb0ed61f0f27fe9c4919b0aaf4cf4b17c1ad0bf9b42a3ccba1419af265399",
-  "include/webcpp/asio/file_base.hpp": "0ab35c688dd220ac876d27c7a038e25157b3b18cdb657bdfb6edcdc11d23c2b7",
+  "include/webcpp/asio/file_base.hpp": "9fd02a7adea3ddcda8e07b4be193fed4ba765c9c552932f80ea5959edf43ec76",
   "include/webcpp/asio/fwd.hpp": "6b22e42e0bdceeda58f7b8c0eb735061f67cefba4c800cf0c5ad7db6d3f0f449",
   "include/webcpp/asio/generic/basic_endpoint.hpp": "89d44ffe8ca7f838a862f0e32d8a9096096bc458704cb56080ecd3e19efb4fe1",
   "include/webcpp/asio/generic/datagram_protocol.hpp": "5831ace1350f3d4bcca44995de23e4b67ab9f4e9c0befdefba10e85f5a0b42af",
