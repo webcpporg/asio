@@ -834,7 +834,7 @@
   "include/webcpp/asio/traits/static_query.hpp": "001a3393b4b00caa3ab833645653b65a3ecdd9c27a11df9015c153998c0e8370",
   "include/webcpp/asio/traits/static_require.hpp": "b0db11cec8184925a83a2cea07da3ef2d1b374b6d960353ba2d77b78b6ad1141",
   "include/webcpp/asio/traits/static_require_concept.hpp": "1cdac9988edef7be31c0c840fa3cb972ec76b3dadb50d4c0c759cb1474add3f3",
-  "include/webcpp/asio/unyield.hpp": "38ab04efca4d5abed39f7b6a31000b087aba58c4021149c5173e5153985a8beb",
+  "include/webcpp/asio/unyield.hpp": "7877e941700e6815a9c8b110cfb21f9c30c7cabea21aedc2401bb7e433cafab7",
   "include/webcpp/asio/use_awaitable.hpp": "923b926e8b2fa7e6d45563a2892c19b193c3980a5004650d8da0788e0056d3dd",
   "include/webcpp/asio/use_future.hpp": "df836dc443068f93dd7dfdf31f06c9039619c5fce2bbaa78656f66b908d7d276",
   "include/webcpp/asio/uses_executor.hpp": "07fbc9fea0bf9b8aea851a663633acb9aa14cc4ac77b6e8a64ca8c25ea76a215",
@@ -852,7 +852,7 @@
   "include/webcpp/asio/writable_pipe.hpp": "329afb7466397cf6200b0445a77f1ee990ae20b84d59fe0b991865987d7b0599",
   "include/webcpp/asio/write.hpp": "ceff6bda4131195af79e2039aa59297be4b1c3e21b577495238874948fd52bd0",
   "include/webcpp/asio/write_at.hpp": "5db59a20353245c0e5dfb33ba00c1b908681fc018f8f9e94a3c7f453916a04a3",
-  "include/webcpp/asio/yield.hpp": "569c9918f923cb58b33cb9aac6fb82d2635282d72963e86cfa88520cfc5646db",
+  "include/webcpp/asio/yield.hpp": "a673e9761d057605aec495e3da6c33b1ca0386a93c7f1c8122772adde08f60e9",
   "sources.json": "95f8f690b0c5e30d1cf5dfccba0047e06bddf7c0d160c605e2e5151a077e2dde",
   "src/sources.jam": "457aba4767b355360402b6752005a5411aa2cb6834904eac965640dc8fc0c8f2"
 }
