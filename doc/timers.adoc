@@ -68,10 +68,10 @@ they call it; a program's own call of `select` is not changed. Nor are the
 waits of other contexts, those of `thread_pool` and `cobalt::thread` in a
 threaded build, which still poll through the last part of a millisecond.
 
-_Held by_ `short_waits`, in each variant, with and without exceptions, under
-node and in a page: a timer and a deadline never ask the reactor for less time
-than is left, the page's `setTimeout` runs while they wait, and a wait of 0,
-which `poll` makes, never sleeps. And by `worker_short_waits`, the same of a
+_Held by_ `short_waits`, in each variant, under node with exceptions and
+without, and in a page: a timer and a deadline never ask the reactor for less
+time than is left, the page's `setTimeout` runs while they wait, and a wait of
+0, which `poll` makes, never sleeps. And by `worker_short_waits`, the same of a
 worker's timer.
 
 [#asio-timers-beast]

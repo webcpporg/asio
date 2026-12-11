@@ -7,9 +7,9 @@
 // A worker's wait shorter than a millisecond sleeps, as main's does (test/short_waits_test.cpp):
 // the worker suspends and its own event loop turns, instead of its asking the main thread for a
 // poll that does not wait, over and over, until the time has passed. A run that starts late
-// finds its timer expired and rightly never waits, so the wait is repeated until one slept, as
-// worker_wait.hpp does; a worker that never sleeps fails at the first run that polls twice, or
-// at the main thread's bound.
+// finds its timer expired and rightly never waits, so the wait is repeated, 1 ms longer each time,
+// until one slept, so that a machine slow to start a run only takes more of them; a worker that
+// polls instead fails at the first run that polls twice, or at the main thread's bound.
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/steady_timer.hpp>
 #include <webcpp/test/exit_status.hpp>
@@ -50,12 +50,13 @@ void* run_worker(void* pointer) {
     webcpp::asio::steady_timer timer(io);
     bool slept = false;
     bool polled_once = true;
-    while (polled_once && !slept) {
+    for (std::chrono::microseconds interval(900); polled_once && !slept;
+         interval += std::chrono::milliseconds(1)) {
         bool fired = false;
         result.zero = 0;
         result.slept = 0;
         post_message();
-        timer.expires_after(std::chrono::microseconds(900));
+        timer.expires_after(interval);
         timer.async_wait([&](boost::system::error_code ec) {
             fired = !ec && clock_type::now() >= timer.expiry();
         });
