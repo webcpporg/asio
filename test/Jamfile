@@ -52,6 +52,7 @@ webcpp.headers-alone asio : ../include : asio/ip/icmp.hpp : : native ;
 webcpp.headers-alone asio : ../include : asio.hpp asio/basic_datagram_socket.hpp asio/basic_socket_acceptor.hpp
   asio/basic_stream_socket.hpp asio/basic_waitable_timer.hpp asio/config.hpp
   asio/io_context.hpp asio/steady_timer.hpp asio/system_timer.hpp $(portable-ip-headers)
+  asio/yield.hpp asio/unyield.hpp
   asio/detail/backend_select.hpp ;
 # The browser's headers name Emscripten's own, and compile on emscripten
 # alone.
