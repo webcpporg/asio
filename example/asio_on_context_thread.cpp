@@ -24,15 +24,9 @@ EM_JS(void, sign_in, (), {
 });
 // clang-format on
 
-// Called on any thread; main runs the executor's context.
-void print_user(const webcpp::asio::io_context::executor_type& executor, int& status) {
-    if (!webcpp::asio::browser::on_context_thread(executor)) {
-        webcpp::asio::post(executor, [executor, &status] {
-            std::puts("called on another thread: posted to main");
-            print_user(executor, status);
-        });
-        return;
-    }
+namespace {
+// Called on the context's thread, whose JavaScript has `user`.
+void await_user(const webcpp::asio::io_context::executor_type& executor, int& status) {
     webcpp::asio::browser::async_await(
         executor, emscripten::val::global("user"),
         [&status](boost::system::error_code ec, const emscripten::val& user) {
@@ -43,6 +37,19 @@ void print_user(const webcpp::asio::io_context::executor_type& executor, int& st
             status = 0;
         });
 }
+
+// Called on any thread.
+void print_user(const webcpp::asio::io_context::executor_type& executor, int& status) {
+    if (webcpp::asio::browser::on_context_thread(executor)) {
+        await_user(executor, status);
+        return;
+    }
+    webcpp::asio::post(executor, [executor, &status] {
+        std::puts("called on another thread: posted to main");
+        await_user(executor, status);
+    });
+}
+}  // namespace
 
 int main() {
     // Static, to outlive the thread: a page's main thread must not block to join one.

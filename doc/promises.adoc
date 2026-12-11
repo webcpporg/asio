@@ -64,9 +64,9 @@ cancellation slot on that context's thread, and Asio's slots and signals are
 not thread-safe: a caller that binds a slot to such a wait emits its signal on
 that thread, as through a post to the context, never from the calling thread.
 
-This function may be called on any thread: where `on_context_thread` is false,
-it posts itself to the context, whose thread then finds the Promise in its own
-JavaScript and awaits it.
+`print_user` may be called on any thread: where `on_context_thread` is false,
+it posts the wait to the context, whose thread finds the Promise in its own
+JavaScript.
 
 [source,cpp]
 ----

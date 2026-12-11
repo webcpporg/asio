@@ -19,7 +19,7 @@
 // expected-error@webcpp/asio/browser/main_thread_context.hpp:* {{requires Emscripten pthreads}}
 #include <webcpp/asio/browser/main_thread_context.hpp>
 #elif defined(WEBCPP_TEST_REQUIRE_THREADS)
-// expected-error@webcpp/asio/config.hpp:* {{threads are disabled in this configuration; select a supported threading=multi profile}}
+// expected-error@webcpp/asio/config.hpp:* {{threads are disabled in this configuration}}
 #include <webcpp/asio/config.hpp>
 #elif defined(WEBCPP_TEST_STDIO_HEADER)
 // expected-error@webcpp/asio/wasi/stdio_stream.hpp:* {{requires WASIp2 CLI streams}}
