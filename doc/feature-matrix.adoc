@@ -194,14 +194,17 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 | Reject running a context from a different thread | T | T | T | T
 | Multiple simultaneous runners of one browser context | X | X | X | X
 | Worker context awaiting a Promise its own JavaScript settles (macrotask, `crypto.subtle`) | T | T | T | T
+| A Promise of the page's, awaited for another thread (`on_context_thread`) | T | T | T | T
 | Complete S scheduling, transport and Promise suite under M, on the main thread (Node) | T | T | T | T
 | A worker's wait rejected by the main thread's poll returns an error and waits again | T | T | T | T
+| A worker's wait shorter than a millisecond suspends it | T | T | T | T
 | Raw pthread return value after the entry's io_context waited | T | T | T | T
 | Raw pthread return value after an async suspension, without asio | T | T | X | X
 |===
 
-The worker Promise, rejected-wait and return-value rows also pass under Node
-(`worker_promises`, `worker_poll_failure`, `worker_return`). The suite row is
+The worker Promise, rejected-wait, short-wait and return-value rows also pass
+under Node (`worker_promises`, `worker_poll_failure`, `worker_short_waits`,
+`worker_return`). The suite row is
 the lane `browser-threads`: the S tests built with `threading=multi`, run
 under Node on the main thread; it is not evidence that each of them runs on a
 worker. A program that links asio with `threading=multi` starts every thread
@@ -614,16 +617,16 @@ with `threading=multi` and both EH settings
 timer progress, cancellation and two-runner ownership
 | Browser M contexts and main-thread handoff
 | `test/browser//browser-workers`, both suspensions and EH settings;
-`worker_promises`, `worker_poll_failure`, `worker_return` and their variants
-under Node; `thread_exit` in both suspensions and EH settings, threads that
+`worker_promises`, `worker_poll_failure`, `worker_short_waits`,
+`worker_return` and their variants under Node; `thread_exit` in both suspensions and EH settings, threads that
 return, call `pthread_exit`, are cancelled or are detached before they ever
 wait; the lane `browser-threads`;
 `test/browser/probes/pthread_return.cpp` is the separate SDK counterexample
 | P2 Cobalt/TLS
 | `test/wasip2_tls_cobalt` and its `wasip2-tls` lane in both EH profiles
 | Browser scheduling, timers, Promise/event bridge and transports
-| `reactor`, `run_family`, `turn_limit`, `timers`, `allocation`, `promise`,
-`event`, `sockets`, `transport`, `resolver`, and their declared suspension/EH variants
+| `reactor`, `run_family`, `turn_limit`, `short_waits`, `timers`,
+`allocation`, `promise`, `event`, `sockets`, `transport`, `resolver`, and their declared suspension/EH variants
 | Browser run refused across the module's entry stacks
 | `suspended_entry`, both suspensions and EH settings, with assertions counted
 and off, and `detection`; `suspended_entry_worker_exceptions_on/off` and

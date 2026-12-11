@@ -6,8 +6,9 @@
 
 project : requirements <library>/webcpp/asio//asio ;
 
-import webcpp ;
+import path ;
 import set ;
+import webcpp ;
 
 webcpp.targets native emscripten wasip3 ;
 webcpp.original node : browser ;
@@ -43,24 +44,67 @@ webcpp.run wasi_core_threads : wasi_core_test.cpp
     <toolset>clang-wasip3:<exception-handling>off : native wasip3 ;
 explicit wasi_core_threads ;
 
-# ICMP has a native-only public guard. Keep every other IP header in the
-# portable header checks, and compile ICMP only where the capability exists.
+# Every public header compiles alone. These are webcpp's own headers, of which
+# the lint needs a translation unit, and a few of Boost's forwarded ones.
 local portable-ip-headers = [ MATCH ".*/webcpp/(.*)"
   : [ glob ../include/webcpp/asio/ip/*.hpp ] ] ;
 portable-ip-headers = [ set.difference $(portable-ip-headers) : asio/ip/icmp.hpp ] ;
-webcpp.headers-alone asio : ../include : asio/ip/icmp.hpp : : native ;
-webcpp.headers-alone asio : ../include : asio.hpp asio/basic_datagram_socket.hpp asio/basic_socket_acceptor.hpp
+local portable-headers = asio.hpp asio/basic_datagram_socket.hpp asio/basic_socket_acceptor.hpp
   asio/basic_stream_socket.hpp asio/basic_waitable_timer.hpp asio/config.hpp
-  asio/io_context.hpp asio/steady_timer.hpp asio/system_timer.hpp $(portable-ip-headers)
-  asio/detail/backend_select.hpp ;
+  asio/io_context.hpp asio/steady_timer.hpp asio/system_timer.hpp $(portable-ip-headers) ;
+webcpp.headers-alone asio : ../include : $(portable-headers) asio/detail/backend_select.hpp ;
+
 # The browser's headers name Emscripten's own, and compile on emscripten
-# alone.
-webcpp.headers-alone asio : ../include : asio/browser/async_await.hpp
-  asio/browser/async_wait_event.hpp asio/browser/bridge.hpp asio/browser/error.hpp
-  asio/browser/src.hpp asio/browser/transport.hpp asio/detail/browser_*.hpp
-  asio/detail/post_completion.hpp asio/detail/flag_scope.hpp : : emscripten ;
-webcpp.headers-alone asio : ../include : asio/browser/main_thread_context.hpp
+# alone; main_thread_context's, with threads.
+local browser-headers = [ MATCH ".*/webcpp/(.*)" : [ glob ../include/webcpp/asio/browser/*.hpp ] ] ;
+local browser-thread-headers = asio/browser/main_thread_context.hpp ;
+webcpp.headers-alone asio : ../include
+  : [ set.difference $(browser-headers) : $(browser-thread-headers) ]
+    asio/detail/browser_*.hpp asio/detail/post_completion.hpp asio/detail/flag_scope.hpp
+  : : emscripten ;
+webcpp.headers-alone asio : ../include : $(browser-thread-headers)
   : <threading>multi : emscripten ;
+
+# The forwarded headers that do not compile everywhere, each group with the
+# reason. What native targets alone have is refused, by name, elsewhere.
+local native-headers = asio/ip/icmp.hpp asio/basic_raw_socket.hpp
+  asio/basic_seq_packet_socket.hpp asio/basic_signal_set.hpp asio/signal_set.hpp
+  asio/signal_set_base.hpp asio/generic/raw_protocol.hpp
+  asio/generic/seq_packet_protocol.hpp ;
+webcpp.headers-alone asio : ../include : $(native-headers) : : native ;
+# Boost's experimental coroutines throw outside their templates.
+local throwing-headers = asio/experimental/co_spawn.hpp asio/experimental/coro.hpp
+  asio/experimental/use_coro.hpp ;
+webcpp.headers-alone asio : ../include : $(throwing-headers)
+  : <exception-handling>on : native emscripten ;
+# Descriptors are POSIX's, handles Windows's; the other refuses them, by name.
+local posix-headers = [ MATCH ".*/webcpp/(.*)" : [ glob ../include/webcpp/asio/posix/*.hpp ] ] ;
+webcpp.headers-alone asio : ../include : $(posix-headers)
+  : <target-os>windows:<build>no : native emscripten ;
+local windows-headers = [ MATCH ".*/webcpp/(.*)" : [ glob ../include/webcpp/asio/windows/*.hpp ] ] ;
+webcpp.headers-alone asio : ../include : $(windows-headers)
+  : <target-os>darwin:<build>no <target-os>freebsd:<build>no <target-os>linux:<build>no : native ;
+# OpenSSL's: Emscripten has the settings alone.
+local tls-settings-headers = asio/ssl/context.hpp asio/ssl/context_base.hpp
+  asio/ssl/verify_mode.hpp ;
+webcpp.headers-alone asio : ../include : $(tls-settings-headers)
+  : <library>/webcpp/asio//openssl-tests : native emscripten ;
+local tls-headers = [ MATCH ".*/webcpp/(.*)" : [ glob ../include/webcpp/asio/ssl/*.hpp ] ] ;
+tls-headers = [ set.difference $(tls-headers) : $(tls-settings-headers) ] ;
+webcpp.headers-alone asio : ../include : $(tls-headers)
+  : <library>/webcpp/asio//openssl-tests : native ;
+
+# The others, taken from the tree, so that a new one is compiled too, natively
+# and on emscripten; but for what this directory's other calls take: ssl.hpp and
+# tls_client_context.hpp here, local/ in capabilities, wasi/ in wasip2.
+path-constant ASIO_HEADERS : ../include/webcpp/asio ;
+local public-headers = [ MATCH ".*/webcpp/(asio/.*)"
+  : [ path.glob-tree [ path.make $(ASIO_HEADERS) ] : *.hpp : detail local wasi ] ] ;
+webcpp.headers-alone asio : ../include
+  : [ set.difference $(public-headers) : $(portable-headers) $(browser-headers)
+      $(native-headers) $(throwing-headers) $(posix-headers) $(windows-headers)
+      $(tls-settings-headers) $(tls-headers) asio/ssl.hpp asio/tls_client_context.hpp ]
+  : : native emscripten ;
 
 # config.hpp follows the collection exception setting and preserves a
 # developer definition that disables this library alone.
@@ -87,7 +131,8 @@ webcpp.compile-fail negative_default_refused : config_test.cpp
 # them: jspi, the default, in the emscripten lane; asyncify in the own lane
 # asyncify. A test joins by its name. em_js loads every EM_JS of asio and of
 # browser_values.hpp: a function that does not parse fails it before main.
-local browser-tests = reactor run_family turn_limit bridge bridge_abort em_js timers allocation promise event sockets transport resolver ;
+local browser-tests = reactor run_family turn_limit short_waits bridge bridge_abort
+  em_js timers allocation promise event sockets transport resolver ;
 for local test in $(browser-tests)
 {
     local requirements ;
@@ -429,6 +474,20 @@ webcpp.run worker_poll_failure_asyncify_no_exceptions
   : browser/worker_poll_failure_program.cpp
   : $(worker-promises) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_poll_failure_asyncify worker_poll_failure_asyncify_no_exceptions ;
+
+# A worker's wait shorter than a millisecond suspends it, on both variants; the
+# main thread's, the test short_waits.
+local whole-waits = $(worker-promises) <linkflags>-Wl,--wrap=select ;
+webcpp.run worker_short_waits : browser/worker_short_waits_program.cpp
+  : $(whole-waits) : emscripten ;
+webcpp.run worker_short_waits_no_exceptions : browser/worker_short_waits_program.cpp
+  : $(whole-waits) <exception-handling>off : emscripten ;
+webcpp.run worker_short_waits_asyncify : browser/worker_short_waits_program.cpp
+  : $(whole-waits) <webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_short_waits_asyncify_no_exceptions
+  : browser/worker_short_waits_program.cpp
+  : $(whole-waits) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+.asyncify += worker_short_waits_asyncify worker_short_waits_asyncify_no_exceptions ;
 
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 

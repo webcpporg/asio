@@ -6,7 +6,11 @@
 #ifndef WEBCPP_ASIO_FORWARD_POSIX_DESCRIPTOR_BASE_HPP
 #define WEBCPP_ASIO_FORWARD_POSIX_DESCRIPTOR_BASE_HPP
 #include <webcpp/asio/config.hpp>
+#if defined(WEBCPP_TARGET_NATIVE) && defined(_WIN32)
+#error "webcpp::asio: POSIX descriptors are not available on Windows"
+#else
 #include WEBCPP_ASIO_BACKEND_HEADER(posix/descriptor_base.hpp)
 
 namespace webcpp::asio::posix { using namespace ::webcpp::asio_backend::posix; }
+#endif
 #endif  // WEBCPP_ASIO_FORWARD_POSIX_DESCRIPTOR_BASE_HPP

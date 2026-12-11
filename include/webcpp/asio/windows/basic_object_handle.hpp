@@ -6,7 +6,11 @@
 #ifndef WEBCPP_ASIO_FORWARD_WINDOWS_BASIC_OBJECT_HANDLE_HPP
 #define WEBCPP_ASIO_FORWARD_WINDOWS_BASIC_OBJECT_HANDLE_HPP
 #include <webcpp/asio/config.hpp>
+#if !defined(WEBCPP_TARGET_NATIVE) || !defined(_WIN32)
+#error "webcpp::asio: Windows handles require a native Windows target"
+#else
 #include WEBCPP_ASIO_BACKEND_HEADER(windows/basic_object_handle.hpp)
 
 namespace webcpp::asio::windows { using namespace ::webcpp::asio_backend::windows; }
+#endif
 #endif  // WEBCPP_ASIO_FORWARD_WINDOWS_BASIC_OBJECT_HANDLE_HPP

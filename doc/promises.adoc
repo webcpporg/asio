@@ -64,6 +64,26 @@ cancellation slot on that context's thread, and Asio's slots and signals are
 not thread-safe: a caller that binds a slot to such a wait emits its signal on
 that thread, as through a post to the context, never from the calling thread.
 
+`print_user` may be called on any thread: where `on_context_thread` is false,
+it posts the wait to the context, whose thread finds the Promise in its own
+JavaScript.
+
+[source,cpp]
+----
+include::{examples}/asio_on_context_thread.cpp[tag=program]
+----
+
+Build it with `b2 toolset=emscripten
+libs/asio/example//asio_on_context_thread.output`, which selects
+`threading=multi`. Without threads `on_context_thread` is always true, and
+`WEBCPP_ASIO_REQUIRE_THREADS` refuses the program with the reason
+(`required_threads`). Expected output:
+
+[listing]
+----
+include::{examples}/asio_on_context_thread.expected[]
+----
+
 A pending operation owns outstanding work. A Promise that never settles
 keeps `run` waiting until cancellation. Destroying the context destroys its
 pending handler without invoking it; later settlements are ignored.

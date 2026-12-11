@@ -104,7 +104,8 @@ b2 toolset=emscripten webcpp-suspend=asyncify libs/asio/example
 browser::
 A lane of asio's own, on emscripten: the loader that picks a variant, under
 node, and in headless Chrome a page program that never polls, a page that
-keeps rendering, and the variant the loader picks:
+keeps rendering, a page that sleeps through short waits, and the variant the
+loader picks:
 +
 [source,bash]
 ----
@@ -137,8 +138,8 @@ it.
 [#asio-testing-browser]
 === Browser observations
 
-`browser_idle`, `browser_render` and `browser_loader` run real page programs
-in headless Chrome, on both JSPI and Asyncify. The driver serves only its
+`browser_idle`, `browser_render`, `browser_short_waits` and `browser_loader`
+run real page programs in headless Chrome, on both JSPI and Asyncify. The driver serves only its
 page, loader and build artifacts on loopback HTTP. Set `CHROME` to the
 browser executable; on macOS it otherwise finds the newest installed
 Playwright headless shell. Each driver has a 120-second outer bound and
@@ -149,6 +150,10 @@ An idle context with outstanding work must schedule exactly one positive
 `setTimeout`, at most 300 seconds, during a three-second observation.
 Calls to `setInterval` and `MessagePort.postMessage` are recorded too, so
 repeated polling cannot pass as a wait.
+
+The short-wait check is the test `short_waits` in a page: no wait under its
+timers and deadlines asks for less time than is left, and the page's own
+`setTimeout` runs while they wait (<<asio-timers-resolution>>).
 
 A self-posting handler runs for one second. The bounded run must allow at
 least ten animation callbacks; Boost's unbounded control must allow none

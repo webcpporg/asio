@@ -27,6 +27,10 @@ webcpp.variants render_program : render_program.cpp : <library>/webcpp/asio//asi
 webcpp.variants render_unlimited_program : render_unlimited_program.cpp
   : <library>/webcpp/asio//asio ;
 
+# The test short_waits in a page, whose timers and clock are the browser's.
+webcpp.variants short_waits_program : ../short_waits_test.cpp
+  : <library>/webcpp/asio//asio <library>/webcpp//node-test ;
+
 # Chrome startup and the three-second idle observation fit within 120 s.
 webcpp.drive browser_idle : .//idle_program
   : <dependency>idle_program.variants.json <webcpp-drive-timeout>120
@@ -35,6 +39,9 @@ webcpp.drive browser_render : .//render_program
   : <dependency>render_program.variants.json
     <dependency>render_unlimited_program.variants.json <webcpp-drive-timeout>120
   : run.mjs : --mode render ;
+webcpp.drive browser_short_waits : .//short_waits_program
+  : <dependency>short_waits_program.variants.json <webcpp-drive-timeout>120
+  : run.mjs : --mode waits ;
 webcpp.drive browser_loader : .//page_program
   : <dependency>page_program.variants.json <webcpp-drive-timeout>120
   : run.mjs : --mode loader ;
@@ -42,8 +49,8 @@ webcpp.drive browser_startup : .//page_program
   : <dependency>page_program.variants.json <webcpp-drive-timeout>120
   : startup_test.mjs ;
 
-webcpp.lane browser : loader_node browser_idle browser_render browser_loader
-  browser_startup : emscripten ;
+webcpp.lane browser : loader_node browser_idle browser_render browser_short_waits
+  browser_loader browser_startup : emscripten ;
 
 # The threaded profile retains the selected suspension mechanism. A pool starts
 # browser workers before a handler needs them. Applications choose its size.
@@ -79,8 +86,21 @@ webcpp.drive browser_worker_value : worker_return_program.cpp
     <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
   : run.mjs : --mode workers ;
 
+# A worker's wait shorter than a millisecond suspends it.
+webcpp.drive browser_worker_short_waits : worker_short_waits_program.cpp
+  : <threading>multi <webcpp-drive-timeout>60 <library>/webcpp/asio//asio
+    <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1 <linkflags>-Wl,--wrap=select
+  : run.mjs : --mode workers ;
+
+# The guide's example of on_context_thread, whose Promise is the page's.
+webcpp.drive browser_on_context_thread : ../../example/asio_on_context_thread.cpp
+  : <threading>multi <webcpp-drive-timeout>60 <library>/webcpp/asio//asio
+    <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
+  : run.mjs : --mode workers ;
+
 webcpp.lane browser-workers : browser_workers browser_worker_affinity
-  browser_worker_main browser_worker_promises browser_worker_value : emscripten ;
+  browser_worker_main browser_worker_promises browser_worker_value
+  browser_worker_short_waits browser_on_context_thread : emscripten ;
 
 for local mode in hint_one hint_one_allocator
 {

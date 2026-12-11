@@ -18,6 +18,12 @@
 #elif defined(WEBCPP_TEST_WORKER_HEADER)
 // expected-error@webcpp/asio/browser/main_thread_context.hpp:* {{requires Emscripten pthreads}}
 #include <webcpp/asio/browser/main_thread_context.hpp>
+#elif defined(WEBCPP_TEST_REQUIRE_THREADS)
+// expected-error@webcpp/asio/config.hpp:* {{threads are disabled in this configuration}}
+#include <webcpp/asio/config.hpp>
+#elif defined(WEBCPP_TEST_WINDOWS_HEADER)
+// expected-error@webcpp/asio/windows/stream_handle.hpp:* {{require a native Windows target}}
+#include <webcpp/asio/windows/stream_handle.hpp>
 #elif defined(WEBCPP_TEST_STDIO_HEADER)
 // expected-error@webcpp/asio/wasi/stdio_stream.hpp:* {{requires WASIp2 CLI streams}}
 #include <webcpp/asio/wasi/stdio_stream.hpp>
