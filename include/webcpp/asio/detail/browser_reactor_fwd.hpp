@@ -10,14 +10,10 @@
 #include <webcpp/asio/detail/backend_select.hpp>
 
 #include WEBCPP_ASIO_BACKEND_HEADER(detail/timer_scheduler_fwd.hpp)
+#include WEBCPP_ASIO_BACKEND_HEADER(execution_context.hpp)
 
 namespace webcpp::asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
-
-class execution_context;
-
-template <typename Service>
-Service& use_service(execution_context& context);
 
 /**
  Every context of the backend reaches its reactor through this function, whatever the context's

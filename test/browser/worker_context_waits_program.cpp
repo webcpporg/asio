@@ -55,6 +55,7 @@ struct program_clock {
     using period = duration::period;
     using time_point = std::chrono::time_point<program_clock>;
     [[maybe_unused]] static constexpr bool is_steady = true;
+
     static time_point now() {
         return time_point(std::chrono::steady_clock::now().time_since_epoch());
     }
@@ -127,7 +128,7 @@ void check(const char* name, bool (*wait)(std::chrono::microseconds)) {
         const bool ended = BOOST_TEST(wait(interval));
         const bool whole = BOOST_TEST_EQ(part_waits.load(), 0);
         if (!ended || !whole) {
-            std::fprintf(stderr, "a wait of a %s\n", name);
+            BOOST_ERROR(name);
             return;
         }
         if (waits.load() > 0) {
@@ -141,7 +142,8 @@ void check(const char* name, bool (*wait)(std::chrono::microseconds)) {
 void* run_cases(void* done) {
     check("thread_pool", pool_waits<asio::steady_timer>);
     check("thread_pool, of the system's clock", pool_waits<asio::system_timer>);
-    check("thread_pool, of a program's clock", pool_waits<asio::basic_waitable_timer<program_clock>>);
+    check("thread_pool, of a program's clock",
+          pool_waits<asio::basic_waitable_timer<program_clock>>);
     check("thread_pool whose reactor a descriptor made", descriptor_pool_waits);
     check("system_context", system_context_waits);
     asio::query(asio::system_executor{}, asio::execution::context).join();
@@ -181,7 +183,9 @@ int __wrap_select(int count, fd_set* reads, fd_set* writes, fd_set* errors, time
     return __real_select(count, reads, writes, errors, timeout);
 }
 
-int __wrap_emscripten_num_logical_cores() { return 1; }
+int __wrap_emscripten_num_logical_cores() {
+    return 1;
+}
 }
 // NOLINTEND(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
 
