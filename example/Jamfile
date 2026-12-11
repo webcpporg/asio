@@ -18,15 +18,17 @@ webcpp.example asio_event.cpp : : emscripten ;
 
 # A Promise awaited from another thread: built with threads, and its twins
 # with exceptions off and under Asyncify; each prints the same .expected.
+# Asyncify is asked of emscripten alone: its property names a feature that b2
+# has only where an emscripten toolset is configured.
 local on-context-thread = <threading>multi <linkflags>-sPTHREAD_POOL_SIZE=1 ;
 webcpp.example asio_on_context_thread.cpp : $(on-context-thread) : emscripten ;
 webcpp.example-named asio_on_context_thread_no_exceptions : asio_on_context_thread.cpp
   : $(on-context-thread) <exception-handling>off : emscripten ;
 webcpp.example-named asio_on_context_thread_asyncify : asio_on_context_thread.cpp
-  : $(on-context-thread) <webcpp-suspend>asyncify : emscripten ;
+  : $(on-context-thread) <toolset>emscripten:<webcpp-suspend>asyncify : emscripten ;
 webcpp.example-named asio_on_context_thread_asyncify_no_exceptions
   : asio_on_context_thread.cpp
-  : $(on-context-thread) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
+  : $(on-context-thread) <toolset>emscripten:<webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 
 webcpp.example asio_sockets.cpp : : emscripten ;
 webcpp.example asio_resolver.cpp : : emscripten ;
