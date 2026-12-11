@@ -424,8 +424,8 @@ suspended and then returns 1 without the helper.
 For a program including `<webcpp/asio/ssl.hpp>`, add
 `/webcpp/asio//openssl` beside `/webcpp/asio//asio` in its target sources:
 `exe app : app.cpp /webcpp/asio//asio /webcpp/asio//openssl ;`.
-This forwards `/webcpp/third_party//openssl`, which builds OpenSSL 3.5.9
-(commit `45e844fa2a14ec92d146bd8f5778ac130b6625fb`) from the unmodified
+This forwards `/webcpp/third_party//openssl`, which builds OpenSSL 3.5.10
+(commit `938b2b47eb2a7c2d12fd0f23aa14b560249883ca`) from the unmodified
 upstream submodule. No installed OpenSSL or `OPENSSL_ROOT` is used by this target.
 
 In a Git checkout, initialize the source with
