@@ -304,8 +304,8 @@ private:
      The run family's four steps: a turn of ready handlers; return when stopped or expired;
      yield through a macrotask when the turn reached the limit; else wait for one handler.
 
-     A wait can suspend only to microtasks, so its handler consumes the same turn budget.
-     Only the explicit macrotask yield resets that budget.
+     A wait that finds a timer expired suspends only to microtasks, so a wait's handler consumes
+     the same turn budget. Only the explicit macrotask yield resets that budget.
     */
     template <class Wait, class Expired>
     count_type compose(Wait wait, Expired expired) {
