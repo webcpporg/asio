@@ -194,6 +194,7 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 | Reject running a context from a different thread | T | T | T | T
 | Multiple simultaneous runners of one browser context | X | X | X | X
 | Worker context awaiting a Promise its own JavaScript settles (macrotask, `crypto.subtle`) | T | T | T | T
+| A Promise of the page's, awaited for another thread (`on_context_thread`) | T | T | T | T
 | Complete S scheduling, transport and Promise suite under M, on the main thread (Node) | T | T | T | T
 | A worker's wait rejected by the main thread's poll returns an error and waits again | T | T | T | T
 | A worker's wait shorter than a millisecond suspends it | T | T | T | T

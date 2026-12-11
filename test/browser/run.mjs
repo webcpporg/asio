@@ -263,12 +263,12 @@ try {
             const page = await openPage(devtools, base, program, variant)
             try {
                 if (mode === 'workers') {
-                    const {report} = await page.waitFor(/^(worker .* complete|cobalt: thread coroutine completed and joined)$/)
+                    const {report} = await page.waitFor(/^(worker .* complete|cobalt: thread coroutine completed and joined|user: Ada)$/)
                     assert.equal(report.status, 0, JSON.stringify(report))
                     assert.equal(report.isolated, true)
                     if (!program.includes('cobalt') && !program.includes('worker_return') &&
                         !program.includes('move_failure')) {
-                        const worker = !program.includes('_main-') && !program.includes('hint_one')
+                        const worker = !/_main-|hint_one|on_context_thread/.test(program)
                         assert.ok(report.polls.some(poll => poll.worker === worker && poll.timeout > 0),
                             `missing ${worker ? 'worker adapter' : 'main adapter'} wait: ${JSON.stringify(report.polls)}`)
                     }

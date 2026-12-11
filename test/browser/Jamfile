@@ -92,9 +92,15 @@ webcpp.drive browser_worker_short_waits : worker_short_waits_program.cpp
     <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
   : run.mjs : --mode workers ;
 
+# The guide's example of on_context_thread, whose Promise is the page's.
+webcpp.drive browser_on_context_thread : ../../example/asio_on_context_thread.cpp
+  : <threading>multi <webcpp-drive-timeout>60 <library>/webcpp/asio//asio
+    <library>/webcpp//node-test <linkflags>-sPTHREAD_POOL_SIZE=1
+  : run.mjs : --mode workers ;
+
 webcpp.lane browser-workers : browser_workers browser_worker_affinity
   browser_worker_main browser_worker_promises browser_worker_value
-  browser_worker_short_waits : emscripten ;
+  browser_worker_short_waits browser_on_context_thread : emscripten ;
 
 for local mode in hint_one hint_one_allocator
 {
