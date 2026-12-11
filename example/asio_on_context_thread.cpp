@@ -8,9 +8,9 @@
 // State requirements before the first WebCPP include, or use a compiler define.
 #define WEBCPP_ASIO_REQUIRE_THREADS 1
 #include <emscripten/em_js.h>
+#include <pthread.h>
 #include <cstdio>
 #include <string>
-#include <thread>
 #include <webcpp/asio/browser/async_await.hpp>
 #include <webcpp/asio/executor_work_guard.hpp>
 #include <webcpp/asio/io_context.hpp>
@@ -54,12 +54,27 @@ void print_user(const webcpp::asio::io_context::executor_type& executor, int& st
 int main() {
     // Static, to outlive the thread: a page's main thread must not block to join one.
     static webcpp::asio::io_context io;
-    int status = 1;
-    sign_in();
+    static int status = 1;
     // The guard keeps run waiting until the thread has made its call.
-    std::thread([&status, work = webcpp::asio::make_work_guard(io)] {
-        print_user(work.get_executor(), status);
-    }).detach();
+    static auto work = webcpp::asio::make_work_guard(io);
+    sign_in();
+    // Detached from the start: std::thread's detach, called after the thread has ended, joins it.
+    pthread_attr_t detached{};
+    pthread_attr_init(&detached);
+    pthread_attr_setdetachstate(&detached, PTHREAD_CREATE_DETACHED);
+    pthread_t thread{};
+    const int error = pthread_create(
+        &thread, &detached,
+        [](void*) -> void* {
+            print_user(work.get_executor(), status);
+            work.reset();
+            return nullptr;
+        },
+        nullptr);
+    pthread_attr_destroy(&detached);
+    if (error != 0) {
+        return webcpp::test::exit_status(1);
+    }
     io.run();  // lint-run: main runs the posted call and waits for the Promise
     return webcpp::test::exit_status(status);
 }
