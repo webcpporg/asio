@@ -194,12 +194,32 @@ def outputs(boost: Path) -> dict[str, str]:
             declaration = ""
         else:
             selection = f"#include WEBCPP_ASIO_BACKEND_HEADER({name})\n"
+            if name == "experimental/use_promise.hpp":
+                # Boost's does not include what it uses.
+                selection = (
+                    "#include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)\n"
+                    "#include WEBCPP_ASIO_BACKEND_HEADER(experimental/promise.hpp)\n" + selection
+                )
             declaration = f"namespace {public} {{ using namespace {backend}; }}\n"
         if name in LOCAL_SOCKET_HEADERS:
             selection = (
                 "#if !WEBCPP_ASIO_HAS_LOCAL_SOCKETS\n"
                 '#error "webcpp::asio: local sockets require native Boost.Asio support; '
                 'WASI/browser targets must use TCP or a supplied byte stream"\n'
+                "#else\n" + selection
+            )
+            declaration += "#endif\n"
+        elif name.startswith("windows/"):
+            selection = (
+                "#if !defined(WEBCPP_TARGET_NATIVE) || !defined(_WIN32)\n"
+                '#error "webcpp::asio: Windows handles require a native Windows target"\n'
+                "#else\n" + selection
+            )
+            declaration += "#endif\n"
+        elif name.startswith("posix/"):
+            selection = (
+                "#if defined(WEBCPP_TARGET_NATIVE) && defined(_WIN32)\n"
+                '#error "webcpp::asio: POSIX descriptors are not available on Windows"\n'
                 "#else\n" + selection
             )
             declaration += "#endif\n"

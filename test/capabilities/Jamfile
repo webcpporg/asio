@@ -28,6 +28,8 @@ webcpp.compile-diagnostic worker_header : diagnostics_test.cpp
 webcpp.compile-diagnostic required_threads : diagnostics_test.cpp
   : <threading>single <define>WEBCPP_TEST_REQUIRE_THREADS <define>WEBCPP_ASIO_REQUIRE_THREADS=1
   : emscripten wasip2 wasip3 ;
+webcpp.compile-diagnostic windows_header : diagnostics_test.cpp
+  : <target-os>windows:<build>no <define>WEBCPP_TEST_WINDOWS_HEADER ;
 webcpp.compile-diagnostic stdio_header : diagnostics_test.cpp
   : <define>WEBCPP_TEST_STDIO_HEADER : native wasip3 ;
 

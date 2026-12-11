@@ -6,6 +6,8 @@
 #ifndef WEBCPP_ASIO_FORWARD_EXPERIMENTAL_USE_PROMISE_HPP
 #define WEBCPP_ASIO_FORWARD_EXPERIMENTAL_USE_PROMISE_HPP
 #include <webcpp/asio/config.hpp>
+#include WEBCPP_ASIO_BACKEND_HEADER(associated_executor.hpp)
+#include WEBCPP_ASIO_BACKEND_HEADER(experimental/promise.hpp)
 #include WEBCPP_ASIO_BACKEND_HEADER(experimental/use_promise.hpp)
 
 namespace webcpp::asio::experimental { using namespace ::webcpp::asio_backend::experimental; }
