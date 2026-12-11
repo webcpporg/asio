@@ -489,6 +489,23 @@ webcpp.run worker_short_waits_asyncify_no_exceptions
   : $(whole-waits) <webcpp-suspend>asyncify <exception-handling>off : emscripten ;
 .asyncify += worker_short_waits_asyncify worker_short_waits_asyncify_no_exceptions ;
 
+# The same of the contexts that are not webcpp::asio::io_context: thread_pool's,
+# system_context's and the backend's io_context. Their threads start from the
+# pool: the cases', and the system_context's two, or a thread_pool's one.
+local context-waits = <threading>multi <linkflags>-sPTHREAD_POOL_SIZE=4
+  <linkflags>-Wl,--wrap=select <linkflags>-Wl,--wrap=emscripten_num_logical_cores ;
+webcpp.run worker_context_waits : browser/worker_context_waits_program.cpp
+  : $(context-waits) : emscripten ;
+webcpp.run worker_context_waits_no_exceptions : browser/worker_context_waits_program.cpp
+  : $(context-waits) <exception-handling>off : emscripten ;
+webcpp.run worker_context_waits_asyncify : browser/worker_context_waits_program.cpp
+  : $(context-waits) <toolset>emscripten:<webcpp-suspend>asyncify : emscripten ;
+webcpp.run worker_context_waits_asyncify_no_exceptions
+  : browser/worker_context_waits_program.cpp
+  : $(context-waits) <toolset>emscripten:<webcpp-suspend>asyncify <exception-handling>off
+  : emscripten ;
+.asyncify += worker_context_waits_asyncify worker_context_waits_asyncify_no_exceptions ;
+
 webcpp.lane asyncify : $(.asyncify) : emscripten ;
 
 webcpp.run ssl : ssl_test.cpp : <library>/webcpp/asio//openssl-tests

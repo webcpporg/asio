@@ -17,7 +17,8 @@
 /**
  What a program on emscripten compiles once: the JavaScript functions asio calls
  (detail/browser_imports.hpp), the yield of the run family and the bridge's functions among them,
- and the export the bridge's functions deliver through.
+ the export the bridge's functions deliver through, and what makes every context's reactor
+ (detail/browser_reactor.hpp).
 
  Tip: /webcpp/asio//asio links it into every program on emscripten, through
  src/browser_src.cpp, with the JavaScript library src/browser/entry_stacks.js; a program built
@@ -25,6 +26,7 @@
 */
 #include <webcpp/asio/browser/bridge.hpp>
 #include <webcpp/asio/detail/browser_imports.hpp>
+#include <webcpp/asio/detail/browser_reactor.hpp>
 
 #include <emscripten/em_js.h>
 #include <emscripten/emscripten.h>

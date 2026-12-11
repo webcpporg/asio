@@ -198,13 +198,14 @@ threads. See <<asio-building-workers>> for lifetime and hosting requirements.
 | Complete S scheduling, transport and Promise suite under M, on the main thread (Node) | T | T | T | T
 | A worker's wait rejected by the main thread's poll returns an error and waits again | T | T | T | T
 | A worker's wait shorter than a millisecond suspends it | T | T | T | T
+| Waits of a `thread_pool`, the `system_context` and a backend `io_context` are of whole milliseconds | T | T | T | T
 | Raw pthread return value after the entry's io_context waited | T | T | T | T
 | Raw pthread return value after an async suspension, without asio | T | T | X | X
 |===
 
 The worker Promise, rejected-wait, short-wait and return-value rows also pass
-under Node (`worker_promises`, `worker_poll_failure`, `worker_short_waits`,
-`worker_return`). The suite row is
+under Node (`worker_promises`, `worker_poll_failure`, `worker_short_waits` and
+`worker_context_waits`, `worker_return`). The suite row is
 the lane `browser-threads`: the S tests built with `threading=multi`, run
 under Node on the main thread; it is not evidence that each of them runs on a
 worker. A program that links asio with `threading=multi` starts every thread
@@ -618,7 +619,7 @@ timer progress, cancellation and two-runner ownership
 | Browser M contexts and main-thread handoff
 | `test/browser//browser-workers`, both suspensions and EH settings;
 `worker_promises`, `worker_poll_failure`, `worker_short_waits`,
-`worker_return` and their variants under Node; `thread_exit` in both suspensions and EH settings, threads that
+`worker_context_waits`, `worker_return` and their variants under Node; `thread_exit` in both suspensions and EH settings, threads that
 return, call `pthread_exit`, are cancelled or are detached before they ever
 wait; the lane `browser-threads`;
 `test/browser/probes/pthread_return.cpp` is the separate SDK counterexample
