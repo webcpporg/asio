@@ -48,10 +48,10 @@
 #include <webcpp/asio/browser/bridge.hpp>
 #include <webcpp/asio/ip/tcp.hpp>
 #include <webcpp/asio/ssl.hpp>
-#elif defined(__wasi__)
+#elifdef __wasi__
 #include <sys/select.h>
 #include <unistd.h>
-#elif defined(__APPLE__)
+#elifdef __APPLE__
 #include <malloc/malloc.h>
 #endif
 
@@ -110,7 +110,7 @@ void count_this_thread() noexcept {
 // allocator, which none of the hooks below sees, so a build with it counts none.
 #ifdef __SANITIZE_ADDRESS__
 #define WEBCPP_TEST_ASIO_ADDRESS_SANITIZER 1
-#elif defined(__has_feature)
+#elifdef __has_feature
 #if __has_feature(address_sanitizer)
 #define WEBCPP_TEST_ASIO_ADDRESS_SANITIZER 1
 #endif
@@ -272,7 +272,7 @@ extern "C" int select(int nfds, fd_set* readfds, fd_set* writefds, fd_set* excep
 }
 #endif
 
-#elif defined(__wasi__)
+#elifdef __wasi__
 #define WEBCPP_TEST_ASIO_COUNTS_C_ALLOCATIONS 1
 
 // WASI libc owns its allocator symbols. Linker wrapping observes callers without
@@ -369,7 +369,7 @@ int __wrap_posix_memalign(void** pointer, std::size_t alignment, std::size_t siz
 }
 // NOLINTEND(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
 
-#elif defined(__APPLE__)
+#elifdef __APPLE__
 #define WEBCPP_TEST_ASIO_COUNTS_C_ALLOCATIONS 1
 
 // libsystem_malloc's hook, which it calls on every allocation and release: a global of its own,
@@ -407,7 +407,7 @@ namespace {
 void* take(std::size_t size, std::size_t alignment) {
 #ifdef _MSC_VER
     return _aligned_malloc(size, alignment);
-#elif defined(WEBCPP_TEST_C_MEMALIGN)
+#elifdef WEBCPP_TEST_C_MEMALIGN
     return WEBCPP_TEST_C_MEMALIGN(alignment, size);
 #else
     // Only the measured thread touches this flag; accessing thread-local storage here can
@@ -425,7 +425,7 @@ void* take(std::size_t size, std::size_t alignment) {
 void release(void* pointer) noexcept {
 #ifdef _MSC_VER
     _aligned_free(pointer);
-#elif defined(WEBCPP_TEST_C_FREE)
+#elifdef WEBCPP_TEST_C_FREE
     WEBCPP_TEST_C_FREE(pointer);
 #else
     // Only the measured thread touches this flag; accessing thread-local storage here can

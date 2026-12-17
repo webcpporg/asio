@@ -23,7 +23,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <functional>
 
 namespace {
 
@@ -36,12 +35,30 @@ using namespace std::chrono_literals;
 /** A stop_at that never stops the context. */
 constexpr std::size_t never = 0;
 
+/**
+ A call of `step(io, count, stop_at)`, kept as the function pointer and its arguments.
+
+ It stands where std::bind_front would. In C++23 libstdc++ 14's std::bind_front returns an object
+ whose call operator deduces this, and clang 23, which the lint analyses with, cannot call it
+ (std::forward_like fails to substitute): the file would not compile there.
+*/
+struct bound_step {
+    void (*step)(webcpp::asio::io_context*, std::size_t*, std::size_t) = nullptr;
+    webcpp::asio::io_context* io = nullptr;
+    std::size_t* count = nullptr;
+    std::size_t stop_at = never;
+
+    /** Calls the step. */
+    void operator()() const { step(io, count, stop_at); }
+};
+
 /** Counts its runs, stops the context at stop_at, and posts itself again even then. */
 void stop_then_post(webcpp::asio::io_context* io, std::size_t* count, std::size_t stop_at) {
     if (++*count == stop_at) {
         io->stop();
     }
-    webcpp::asio::post(*io, std::bind_front(&stop_then_post, io, count, stop_at));
+    webcpp::asio::post(
+        *io, bound_step{.step = &stop_then_post, .io = io, .count = count, .stop_at = stop_at});
 }
 
 /** Posts itself until it stops the context at stop_at, counting its runs. */
@@ -51,7 +68,8 @@ void spin(webcpp::asio::io_context* io, std::size_t* count, std::size_t stop_at)
         io->stop();
         return;
     }
-    webcpp::asio::post(*io, std::bind_front(&spin, io, count, stop_at));
+    webcpp::asio::post(*io,
+                       bound_step{.step = &spin, .io = io, .count = count, .stop_at = stop_at});
 }
 
 void run_returns_out_of_work_with_the_handlers_run() {
@@ -141,7 +159,7 @@ void a_deadline_ends_a_run_whose_handlers_are_always_ready() {
     io.max_handlers_per_turn(100);
 #endif
     std::size_t count = 0;
-    webcpp::asio::post(io, std::bind_front(&spin, &io, &count, never));
+    webcpp::asio::post(io, bound_step{.step = &spin, .io = &io, .count = &count, .stop_at = never});
     const auto start = std::chrono::steady_clock::now();
     const std::size_t ran = io.run_for(100ms);  // lint-run: the test's event loop
     const auto took = std::chrono::steady_clock::now() - start;
@@ -163,7 +181,12 @@ void a_stop_at_the_limit_returns_at_once() {
 #endif
     std::size_t count = 0;
     const webcpp::test::yield_counter yields;
-    webcpp::asio::post(io, std::bind_front(&stop_then_post, &io, &count, std::size_t{10}));
+    webcpp::asio::post(io, bound_step{
+                               .step = &stop_then_post,
+                               .io = &io,
+                               .count = &count,
+                               .stop_at = std::size_t{10},
+                           });
     BOOST_TEST_EQ(io.run(), 10U);  // lint-run: the test's event loop
     BOOST_TEST_EQ(count, 10U);
     BOOST_TEST_EQ(yields.count(), 0);
@@ -176,7 +199,8 @@ void a_limit_of_zero_still_runs() {
     io.max_handlers_per_turn(0);
 #endif
     std::size_t count = 0;
-    webcpp::asio::post(io, std::bind_front(&spin, &io, &count, std::size_t{50}));
+    webcpp::asio::post(
+        io, bound_step{.step = &spin, .io = &io, .count = &count, .stop_at = std::size_t{50}});
     BOOST_TEST_EQ(io.run(), 50U);  // lint-run: the test's event loop
 }
 

@@ -19,7 +19,7 @@ namespace {
 struct state {
 #ifdef WEBCPP_TEST_HINT_ONE_ALLOCATOR
     webcpp::asio::io_context io{std::allocator_arg, std::allocator<std::byte>{}, 1};
-#elif defined(WEBCPP_TEST_HINT_ONE)
+#elifdef WEBCPP_TEST_HINT_ONE
     webcpp::asio::io_context io{1};
 #else
     webcpp::asio::io_context io;
