@@ -12,7 +12,7 @@ from its event loop. You will see when a scheduled handler actually runs
 and why the context stays alive while a timer wait is pending.
 
 You need basic {cpp} knowledge, a webcpp checkout, b2 and a configured native
-{cpp}20 compiler. For the second run, you also need the Emscripten and Node
+{cpp}23 compiler. For the second run, you also need the Emscripten and Node
 setup described in <<asio-building>>. Run the commands below from the
 superproject root. No web server is needed for this first exercise.
 

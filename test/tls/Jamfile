@@ -58,5 +58,4 @@ for local threading in single multi
       : driver.py : client : native ;
 }
 webcpp.lane openssl-upstream : upstream-single upstream-multi : native ;
-webcpp.lane openssl-upstream-msvc-14.3 : upstream-single upstream-multi : native ;
 webcpp.lane openssl-upstream-msvc-14.5 : upstream-single upstream-multi : native ;

@@ -527,8 +527,8 @@ the complete command, including the ordinary Cobalt consumers.
 `b2 libs/asio/test/tls//openssl-upstream` is native only: it requests
 `webcpp-openssl-tests=on`, builds and runs upstream's full `alltests` suite,
 then links a TLS consumer against those exact archives. The
-`openssl-upstream-msvc-14.3` and `openssl-upstream-msvc-14.5` aliases exercise
-that suite with the corresponding Windows CI toolsets. Ordinary consumers do
+`openssl-upstream-msvc-14.5` alias exercises
+that suite with the Windows CI toolset. Ordinary consumers do
 not run that suite. The upstream harness is unavailable on WASI; the separate
 integration tests give narrower evidence and do not claim upstream-suite parity.
 A lane declaration is not evidence that the current candidate passed CI.
