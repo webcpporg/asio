@@ -316,8 +316,7 @@ public:
         return done;
     }
 
-    static void complete(void* completion_owner, operation* base, boost::system::error_code const&,
-                         std::size_t) {
+    static void complete(void* completion_owner, operation* base, int, std::size_t) {
         auto* self = static_cast<wasi_resolve_op*>(base);
         ptr memory = {std::addressof(self->handler_), self, self};
         if (completion_owner && !self->started_ && self->begin()) {

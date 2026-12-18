@@ -33,7 +33,7 @@
      return true;
 --- a/boost/asio/detail/config.hpp
 +++ b/boost/asio/detail/config.hpp
-@@ -31,6 +31,26 @@
+@@ -37,6 +37,26 @@
  # include <boost/version.hpp>
  # define BOOST_ASIO_HAS_BOOST_CONFIG 1
  #endif // defined(BOOST_ASIO_STANDALONE)
@@ -60,7 +60,7 @@
  
  // Default to a header-only implementation. The user must specifically request
  // separate compilation by defining either BOOST_ASIO_SEPARATE_COMPILATION or
-@@ -1531,7 +1551,7 @@
+@@ -1861,7 +1881,7 @@
  #endif // !defined(BOOST_ASIO_DEPRECATED_MSG)
  
  // Kernel support for MSG_NOSIGNAL.
@@ -105,7 +105,7 @@
  
 --- a/boost/asio/detail/impl/resolver_thread_pool.ipp
 +++ b/boost/asio/detail/impl/resolver_thread_pool.ipp
-@@ -56,10 +56,12 @@
+@@ -55,10 +55,12 @@
      shutdown_(false)
  {
    work_scheduler_.work_started();
@@ -118,7 +118,7 @@
  }
  
  resolver_thread_pool::~resolver_thread_pool()
-@@ -97,6 +99,7 @@
+@@ -96,6 +98,7 @@
  
  void resolver_thread_pool::start_resolve_op(resolve_op* op)
  {
@@ -126,7 +126,7 @@
    if (scheduler_locking_)
    {
      start_work_threads();
-@@ -104,6 +107,7 @@
+@@ -103,6 +106,7 @@
      work_scheduler_.post_immediate_completion(op, false);
    }
    else
@@ -136,7 +136,7 @@
      scheduler_.post_immediate_completion(op, false);
 --- a/boost/asio/detail/impl/socket_ops.ipp
 +++ b/boost/asio/detail/impl/socket_ops.ipp
-@@ -315,7 +315,7 @@
+@@ -329,7 +329,7 @@
        opt.l_linger = 0;
        boost::system::error_code ignored_ec;
        socket_ops::setsockopt(s, state, SOL_SOCKET,
@@ -145,7 +145,7 @@
      }
  
  #if defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
-@@ -680,7 +680,8 @@
+@@ -688,7 +688,8 @@
  int socketpair(int af, int type, int protocol,
      socket_type sv[2], boost::system::error_code& ec)
  {
@@ -155,7 +155,7 @@
    (void)(af);
    (void)(type);
    (void)(protocol);
-@@ -702,7 +703,10 @@
+@@ -710,7 +711,10 @@
      return false;
    }
  
@@ -167,7 +167,7 @@
    ioctl_arg_type value = 0;
  # if defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
    int result = ::ioctlsocket(s, SIOCATMARK, &value);
-@@ -818,6 +822,78 @@
+@@ -1059,6 +1063,78 @@
  {
    name = static_cast<T>(const_cast<void*>(addr));
  }
@@ -244,117 +244,129 @@
 +#endif
 +#endif
  
- signed_size_type recv(socket_type s, buf* bufs, size_t count,
-     int flags, boost::system::error_code& ec)
-@@ -844,7 +920,11 @@
+ inline signed_size_type recv(socket_type s, buf* bufs, size_t count,
+     int flags, int& err)
+@@ -1085,7 +1161,11 @@
    msghdr msg = msghdr();
    msg.msg_iov = bufs;
    msg.msg_iovlen = static_cast<int>(count);
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  signed_size_type result = wasi_recvmsg(s, &msg, flags);
 +#else
    signed_size_type result = ::recvmsg(s, &msg, flags);
 +#endif
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    return result;
  #endif // defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
-@@ -874,6 +954,11 @@
-   boost::asio::error::clear(ec);
+@@ -1124,6 +1204,11 @@
+   err = 0;
    return bytes_transferred;
  #else // defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  char empty_buffer = 0;
 +  if (!data && !size)
 +    data = &empty_buffer;
 +#endif
    signed_size_type result = ::recv(s, static_cast<char*>(data), size, flags);
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    return result;
-@@ -1113,7 +1198,11 @@
+@@ -1402,7 +1487,11 @@
    msg.msg_namelen = static_cast<int>(*addrlen);
    msg.msg_iov = bufs;
    msg.msg_iovlen = static_cast<int>(count);
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  signed_size_type result = wasi_recvmsg(s, &msg, flags);
 +#else
    signed_size_type result = ::recvmsg(s, &msg, flags);
 +#endif
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    *addrlen = msg.msg_namelen;
    return result;
-@@ -1124,6 +1213,11 @@
- inline signed_size_type call_recvfrom(SockLenType msghdr::*, socket_type s,
-     void* data, size_t size, int flags, void* addr, std::size_t* addrlen)
- {
-+#if (defined(__wasip2__) || defined(__wasip3__))
+@@ -1447,6 +1536,11 @@
+ #else // defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
+   typedef decltype(msghdr::msg_namelen) socklen_type;
+   socklen_type tmp_addrlen = addrlen ? (socklen_type)*addrlen : 0;
++#if defined(__wasip2__) || defined(__wasip3__)
 +  char empty_buffer = 0;
 +  if (!data && !size)
 +    data = &empty_buffer;
 +#endif
-   SockLenType tmp_addrlen = addrlen ? (SockLenType)*addrlen : 0;
    signed_size_type result = ::recvfrom(s, static_cast<char*>(data), size,
        flags, static_cast<socket_addr_type*>(addr), addrlen ? &tmp_addrlen : 0);
-@@ -1333,7 +1427,11 @@
+   if (addrlen)
+@@ -1664,7 +1758,11 @@
    msghdr msg = msghdr();
    msg.msg_iov = bufs;
    msg.msg_iovlen = static_cast<int>(count);
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  signed_size_type result = wasi_recvmsg(s, &msg, in_flags);
 +#else
    signed_size_type result = ::recvmsg(s, &msg, in_flags);
 +#endif
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    if (result >= 0)
-     out_flags = msg.msg_flags;
-@@ -1463,7 +1561,11 @@
+     out_flags = socket_ops::recv_out_flags(msg.msg_flags, in_flags);
+@@ -1857,7 +1955,11 @@
+     single.msg_namelen = hdr.msg_namelen;
+     single.msg_iov = hdr.msg_iov;
+     single.msg_iovlen = hdr.msg_iovlen;
++#if defined(__wasip2__) || defined(__wasip3__)
++    bytes = wasi_recvmsg(s, &single, flags);
++#else
+     bytes = ::recvmsg(s, &single, flags);
++#endif
+     err = socket_ops::get_last_sys_error(bytes < 0);
+     if (bytes >= 0)
+     {
+@@ -2055,7 +2157,11 @@
  #if defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
    flags |= MSG_NOSIGNAL;
  #endif // defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  signed_size_type result = wasi_sendmsg(s, &msg, flags);
 +#else
    signed_size_type result = ::sendmsg(s, &msg, flags);
 +#endif
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    return result;
  #endif // defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
-@@ -1494,6 +1596,11 @@
+@@ -2095,6 +2201,11 @@
  #if defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
    flags |= MSG_NOSIGNAL;
  #endif // defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  char empty_buffer = 0;
 +  if (!data && !size)
 +    data = &empty_buffer;
 +#endif
    signed_size_type result = ::send(s,
        static_cast<const char*>(data), size, flags);
-   get_last_error(ec, result < 0);
-@@ -1695,7 +1802,11 @@
+   err = socket_ops::get_last_sys_error(result < 0);
+@@ -2327,7 +2438,11 @@
  #if defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
    flags |= MSG_NOSIGNAL;
  #endif // defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
-+#if (defined(__wasip2__) || defined(__wasip3__))
++#if defined(__wasip2__) || defined(__wasip3__)
 +  signed_size_type result = wasi_sendmsg(s, &msg, flags);
 +#else
    signed_size_type result = ::sendmsg(s, &msg, flags);
 +#endif
-   get_last_error(ec, result < 0);
+   err = socket_ops::get_last_sys_error(result < 0);
    return result;
  #endif // defined(BOOST_ASIO_WINDOWS) || defined(BOOST_ASIO_CYGWIN_W32_SOCKETS)
-@@ -1706,6 +1817,11 @@
-     socket_type s, const void* data, size_t size, int flags,
-     const void* addr, std::size_t addrlen)
- {
-+#if (defined(__wasip2__) || defined(__wasip3__))
+@@ -2371,6 +2486,11 @@
+   flags |= MSG_NOSIGNAL;
+ #endif // defined(BOOST_ASIO_HAS_MSG_NOSIGNAL)
+   typedef decltype(msghdr::msg_namelen) socklen_type;
++#if defined(__wasip2__) || defined(__wasip3__)
 +  char empty_buffer = 0;
 +  if (!data && !size)
 +    data = &empty_buffer;
 +#endif
-   return ::sendto(s, static_cast<char*>(const_cast<void*>(data)), size, flags,
-       static_cast<const socket_addr_type*>(addr), (SockLenType)addrlen);
- }
-@@ -1943,6 +2059,14 @@
+   signed_size_type result = ::sendto(s,
+       static_cast<char*>(const_cast<void*>(data)), size, flags,
+       static_cast<const socket_addr_type*>(addr), (socklen_type)addrlen);
+@@ -2813,6 +2933,14 @@
      return socket_error_retval;
    }
  
@@ -369,7 +381,7 @@
    if (level == custom_socket_option_level && optname == always_fail_option)
    {
      ec = boost::asio::error::invalid_argument;
-@@ -1966,7 +2090,7 @@
+@@ -2836,7 +2964,7 @@
      return 0;
    }
  
@@ -378,7 +390,7 @@
      state |= user_set_linger;
  
  #if defined(__BORLANDC__)
-@@ -2030,6 +2154,14 @@
+@@ -2890,6 +3018,14 @@
      ec = boost::asio::error::bad_descriptor;
      return socket_error_retval;
    }
@@ -393,17 +405,17 @@
  
    if (level == custom_socket_option_level && optname == always_fail_option)
    {
-@@ -2592,6 +2724,9 @@
+@@ -3241,6 +3377,9 @@
    if (result != 0 && af == BOOST_ASIO_OS_DEF(AF_INET6) && scope_id != 0)
    {
-     using namespace std; // For strcat and sprintf.
+     using namespace std; // For strlen, strncat and sprintf.
 +#if (defined(__wasip2__) || defined(__wasip3__))
 +    char if_name[22] = "%";
 +#else
      char if_name[(IF_NAMESIZE > 21 ? IF_NAMESIZE : 21) + 1] = "%";
      const in6_addr_type* ipv6_address = static_cast<const in6_addr_type*>(src);
      bool is_link_local = ((ipv6_address->s6_addr[0] == 0xfe)
-@@ -2600,6 +2735,7 @@
+@@ -3249,6 +3388,7 @@
          && ((ipv6_address->s6_addr[1] & 0x0f) == 0x02));
      if ((!is_link_local && !is_multicast_link_local)
          || if_indextoname(static_cast<unsigned>(scope_id), if_name + 1) == 0)
@@ -411,7 +423,7 @@
  #if defined(BOOST_ASIO_HAS_SNPRINTF)
        snprintf(if_name + 1, sizeof(if_name) - 1, "%lu", scope_id);
  #elif defined(BOOST_ASIO_HAS_SECURE_RTL)
-@@ -2854,6 +2990,27 @@
+@@ -3505,6 +3645,27 @@
      *scope_id = 0;
      if (if_name != 0)
      {
@@ -439,7 +451,7 @@
        in6_addr_type* ipv6_address = static_cast<in6_addr_type*>(dest);
        bool is_link_local = ((ipv6_address->s6_addr[0] == 0xfe)
            && ((ipv6_address->s6_addr[1] & 0xc0) == 0x80));
-@@ -2863,6 +3020,7 @@
+@@ -3514,6 +3675,7 @@
          *scope_id = if_nametoindex(if_name + 1);
        if (*scope_id == 0)
          *scope_id = atoi(if_name + 1);
@@ -667,7 +679,7 @@
    }
  
    static void do_complete(void* owner, operation* base,
-@@ -184,6 +339,11 @@
+@@ -183,6 +338,11 @@
    }
  
  private:
@@ -681,7 +693,7 @@
  };
 --- a/boost/asio/detail/reactive_socket_service.hpp
 +++ b/boost/asio/detail/reactive_socket_service.hpp
-@@ -240,6 +240,26 @@
+@@ -242,6 +242,26 @@
        const endpoint_type& destination, socket_base::message_flags flags,
        boost::system::error_code& ec)
    {
@@ -708,7 +720,7 @@
      typedef buffer_sequence_adapter<boost::asio::const_buffer,
          ConstBufferSequence> bufs_type;
  
-@@ -356,6 +376,29 @@
+@@ -299,6 +319,29 @@
        endpoint_type& sender_endpoint, socket_base::message_flags flags,
        boost::system::error_code& ec)
    {
@@ -968,7 +980,7 @@
    timed_out = BOOST_ASIO_SOCKET_ERROR(ETIMEDOUT),
 --- a/boost/asio/detail/impl/select_reactor.ipp
 +++ b/boost/asio/detail/impl/select_reactor.ipp
-@@ -103,6 +103,9 @@
+@@ -104,6 +104,9 @@
    for (int i = 0; i < max_ops; ++i)
      op_queue_[i].get_all_operations(ops);
  
@@ -978,7 +990,7 @@
    timer_queues_.get_all_timers(ops);
  
    scheduler_.abandon_operations(ops);
-@@ -180,6 +183,26 @@
+@@ -181,6 +184,26 @@
    boost::asio::detail::mutex::scoped_lock lock(mutex_);
    cancel_ops_unlocked(descriptor, boost::asio::error::operation_aborted);
  }
@@ -1005,7 +1017,7 @@
  
  void select_reactor::cancel_ops_by_key(socket_type descriptor,
      select_reactor::per_descriptor_data&,
-@@ -228,7 +251,9 @@
+@@ -229,7 +252,9 @@
    // Set up the descriptor sets.
    for (int i = 0; i < max_select_ops; ++i)
      fd_sets_[i].reset();
@@ -1015,7 +1027,7 @@
    socket_type max_fd = 0;
    bool have_work_to_do = !timer_queues_.all_empty();
    for (int i = 0; i < max_select_ops; ++i)
-@@ -259,6 +284,9 @@
+@@ -260,6 +285,9 @@
    timeval tv_buf = { 0, 0 };
    timeval* tv = usec ? get_timeout(usec, tv_buf) : &tv_buf;
  
@@ -1025,7 +1037,7 @@
    lock.unlock();
  
    // Block on the select call until descriptors become ready.
-@@ -267,6 +295,7 @@
+@@ -268,6 +296,7 @@
        fd_sets_[read_op], fd_sets_[write_op], fd_sets_[except_op], tv, ec);
  
    // Reset the interrupter.
@@ -1033,7 +1045,7 @@
    if (retval > 0 && fd_sets_[read_op].is_set(interrupter_.read_descriptor()))
    {
      if (!interrupter_.reset())
-@@ -281,8 +310,14 @@
+@@ -282,8 +311,14 @@
      }
      --retval;
    }
@@ -1135,17 +1147,17 @@
    // Resolve an endpoint to a list of entries.
 --- a/boost/asio/detail/reactive_socket_service_base.hpp
 +++ b/boost/asio/detail/reactive_socket_service_base.hpp
-@@ -16,6 +16,9 @@
- #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
+@@ -17,6 +17,9 @@
  
  #include <boost/asio/detail/config.hpp>
+ #include <boost/asio/detail/io_control.hpp>
 +#if defined(__wasip2__) || defined(__wasip3__)
 +# include <boost/asio/detail/reactive_socket_sendto_op.hpp>
 +#endif
  
  #if !defined(BOOST_ASIO_HAS_IOCP) \
    && !defined(BOOST_ASIO_WINDOWS_RUNTIME) \
-@@ -255,6 +258,24 @@
+@@ -221,6 +224,24 @@
        const ConstBufferSequence& buffers,
        socket_base::message_flags flags, boost::system::error_code& ec)
    {
@@ -1170,7 +1182,7 @@
      typedef buffer_sequence_adapter<boost::asio::const_buffer,
          ConstBufferSequence> bufs_type;
  
-@@ -361,6 +382,24 @@
+@@ -266,6 +287,24 @@
        const MutableBufferSequence& buffers,
        socket_base::message_flags flags, boost::system::error_code& ec)
    {
@@ -1274,7 +1286,7 @@
    }
  
    static void do_complete(void* owner, operation* base,
-@@ -190,6 +229,9 @@
+@@ -189,6 +228,9 @@
    }
  
  private:
@@ -1357,7 +1369,7 @@
    }
  
    static void do_complete(void* owner, operation* base,
-@@ -162,6 +193,10 @@
+@@ -161,6 +192,10 @@
      detail::binder2<Handler, boost::system::error_code, std::size_t>
        handler(o->handler_, o->ec_, o->bytes_transferred_);
      p.h = boost::asio::detail::addressof(handler.handler_);
@@ -1368,7 +1380,7 @@
      p.reset();
  
      // Make the upcall if required.
-@@ -199,6 +234,10 @@
+@@ -198,6 +233,10 @@
      detail::binder2<Handler, boost::system::error_code, std::size_t>
        handler(o->handler_, o->ec_, o->bytes_transferred_);
      p.h = boost::asio::detail::addressof(handler.handler_);
@@ -1379,7 +1391,7 @@
      p.reset();
  
      BOOST_ASIO_HANDLER_INVOCATION_BEGIN((handler.arg1_, handler.arg2_));
-@@ -207,6 +246,9 @@
+@@ -206,6 +245,9 @@
    }
  
  private:
@@ -1464,7 +1476,7 @@
    }
  
    static void do_complete(void* owner, operation* base,
-@@ -147,6 +179,10 @@
+@@ -146,6 +178,10 @@
      detail::binder2<Handler, boost::system::error_code, std::size_t>
        handler(o->handler_, o->ec_, o->bytes_transferred_);
      p.h = boost::asio::detail::addressof(handler.handler_);
@@ -1475,7 +1487,7 @@
      p.reset();
  
      // Make the upcall if required.
-@@ -185,6 +221,10 @@
+@@ -184,6 +220,10 @@
      detail::binder2<Handler, boost::system::error_code, std::size_t>
        handler(o->handler_, o->ec_, o->bytes_transferred_);
      p.h = boost::asio::detail::addressof(handler.handler_);
@@ -1486,7 +1498,7 @@
      p.reset();
  
      BOOST_ASIO_HANDLER_INVOCATION_BEGIN((handler.arg1_, handler.arg2_));
-@@ -193,6 +233,9 @@
+@@ -192,6 +232,9 @@
    }
  
  private:
@@ -1498,7 +1510,7 @@
  };
 --- a/boost/asio/detail/select_reactor.hpp
 +++ b/boost/asio/detail/select_reactor.hpp
-@@ -125,6 +125,12 @@
+@@ -122,6 +122,12 @@
    // operation_aborted error.
    BOOST_ASIO_DECL void cancel_ops(socket_type descriptor, per_descriptor_data&);
  
@@ -1511,7 +1523,7 @@
    // Cancel all operations associated with the given descriptor and key. The
    // handlers associated with the descriptor will be invoked with the
    // operation_aborted error.
-@@ -230,6 +236,14 @@
+@@ -234,6 +240,14 @@
  
    // The queues of read, write and except operations.
    reactor_op_queue<socket_type> op_queue_[max_ops];
@@ -1528,7 +1540,7 @@
    fd_set_adapter fd_sets_[max_select_ops];
 --- a/boost/asio/impl/co_spawn.hpp
 +++ b/boost/asio/impl/co_spawn.hpp
-@@ -142,7 +142,7 @@
+@@ -138,7 +138,7 @@
    (void) co_await co_spawn_dispatch{};
  
    std::exception_ptr e = nullptr;
@@ -1539,7 +1551,7 @@
  #endif // !defined(BOOST_ASIO_NO_EXCEPTIONS)
 --- a/boost/asio/detail/impl/scheduler.ipp
 +++ b/boost/asio/detail/impl/scheduler.ipp
-@@ -354,10 +354,14 @@
+@@ -368,10 +368,14 @@
      this_thread->capture_current_exception();
  }
  
@@ -1555,7 +1567,7 @@
    if (assume_continuation_ || is_continuation)
    {
      if (thread_info_base* this_thread = thread_call_stack::contains(this))
-@@ -367,9 +371,9 @@
+@@ -381,9 +385,9 @@
        return;
      }
    }
@@ -1565,9 +1577,9 @@
 -#endif // defined(BOOST_ASIO_HAS_THREADS)
 +#endif // threaded non-browser scheduler
  
-   work_started();
-   mutex::scoped_lock lock(mutex_);
-@@ -380,7 +384,7 @@
+   do_post_immediate_completion(op);
+ }
+@@ -399,7 +403,7 @@
  void scheduler::post_immediate_completions(std::size_t n,
      op_queue<scheduler::operation>& ops, bool is_continuation)
  {
@@ -1576,7 +1588,7 @@
    if (assume_continuation_ || is_continuation)
    {
      if (thread_info_base* this_thread = thread_call_stack::contains(this))
-@@ -391,9 +395,9 @@
+@@ -410,9 +414,9 @@
        return;
      }
    }
@@ -1586,9 +1598,9 @@
 -#endif // defined(BOOST_ASIO_HAS_THREADS)
 +#endif // threaded non-browser scheduler
  
-   increment(outstanding_work_, static_cast<long>(n));
-   mutex::scoped_lock lock(mutex_);
-@@ -403,7 +407,7 @@
+   do_post_immediate_completions(n, ops);
+ }
+@@ -428,7 +432,7 @@
  
  void scheduler::post_deferred_completion(scheduler::operation* op)
  {
@@ -1597,16 +1609,16 @@
    if (assume_continuation_)
    {
      if (thread_info_base* this_thread = thread_call_stack::contains(this))
-@@ -412,7 +416,7 @@
+@@ -437,7 +441,7 @@
        return;
      }
    }
 -#endif // defined(BOOST_ASIO_HAS_THREADS)
 +#endif // threaded non-browser scheduler
  
-   mutex::scoped_lock lock(mutex_);
-   op_queue_.push(op);
-@@ -424,7 +428,7 @@
+   do_post_deferred_completion(op);
+ }
+@@ -454,7 +458,7 @@
  {
    if (!ops.empty())
    {
@@ -1615,16 +1627,15 @@
      if (assume_continuation_)
      {
        if (thread_info_base* this_thread = thread_call_stack::contains(this))
-@@ -433,7 +437,7 @@
+@@ -463,7 +467,7 @@
          return;
        }
      }
 -#endif // defined(BOOST_ASIO_HAS_THREADS)
 +#endif // threaded non-browser scheduler
  
-     mutex::scoped_lock lock(mutex_);
-     op_queue_.push(ops);
-diff --git a/boost/asio/disposition.hpp b/boost/asio/disposition.hpp
+     do_post_deferred_completions(ops);
+   }
 --- a/boost/asio/disposition.hpp
 +++ b/boost/asio/disposition.hpp
 @@ -154,9 +154,21 @@
@@ -1652,7 +1663,6 @@ diff --git a/boost/asio/disposition.hpp b/boost/asio/disposition.hpp
    }
  };
  
-diff --git a/boost/asio/ip/impl/address.ipp b/boost/asio/ip/impl/address.ipp
 --- a/boost/asio/ip/impl/address.ipp
 +++ b/boost/asio/ip/impl/address.ipp
 @@ -16,6 +16,7 @@
@@ -1684,7 +1694,6 @@ diff --git a/boost/asio/ip/impl/address.ipp b/boost/asio/ip/impl/address.ipp
  }
  
  #endif // defined(BOOST_ASIO_HAS_STRING_VIEW)
-diff --git a/boost/asio/ip/impl/address_v4.ipp b/boost/asio/ip/impl/address_v4.ipp
 --- a/boost/asio/ip/impl/address_v4.ipp
 +++ b/boost/asio/ip/impl/address_v4.ipp
 @@ -16,6 +16,7 @@
@@ -1716,7 +1725,6 @@ diff --git a/boost/asio/ip/impl/address_v4.ipp b/boost/asio/ip/impl/address_v4.i
  }
  
  #endif // defined(BOOST_ASIO_HAS_STRING_VIEW)
-diff --git a/boost/asio/ip/impl/address_v6.ipp b/boost/asio/ip/impl/address_v6.ipp
 --- a/boost/asio/ip/impl/address_v6.ipp
 +++ b/boost/asio/ip/impl/address_v6.ipp
 @@ -16,6 +16,7 @@

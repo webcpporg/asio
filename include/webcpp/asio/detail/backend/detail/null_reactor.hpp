@@ -22,7 +22,7 @@
   || defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME) \
   || defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 
-#include <webcpp/asio/detail/backend/detail/scheduler_operation.hpp>
+#include <webcpp/asio/detail/backend/detail/operation.hpp>
 #include <webcpp/asio/detail/backend/detail/scheduler_task.hpp>
 #include <webcpp/asio/detail/backend/execution_context.hpp>
 
@@ -40,6 +40,13 @@ public:
   struct per_descriptor_data
   {
   };
+
+  // Give a descriptor a name, used to lookup per-descriptor configuration.
+  void set_descriptor_name(per_descriptor_data&,
+      const char* /*name*/, boost::system::error_code& ec)
+  {
+    ::webcpp::asio_backend::error::clear(ec);
+  }
 
   // Constructor.
   null_reactor(::webcpp::asio_backend::execution_context& ctx)
@@ -63,7 +70,7 @@ public:
   }
 
   // No-op because should never be called.
-  void run(long /*usec*/, op_queue<scheduler_operation>& /*ops*/)
+  void run(long /*usec*/, op_queue<operation>& /*ops*/)
   {
   }
 

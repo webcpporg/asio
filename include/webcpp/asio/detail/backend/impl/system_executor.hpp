@@ -16,6 +16,7 @@
 # pragma once
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
+#include <webcpp/asio/detail/backend/detail/executor_function.hpp>
 #include <exception>
 #include <webcpp/asio/detail/backend/detail/executor_op.hpp>
 #include <webcpp/asio/detail/backend/detail/global.hpp>
@@ -142,6 +143,29 @@ void basic_system_executor<Blocking, Relationship, Allocator>::do_execute(
   ctx.scheduler_.post_immediate_completion(p.p,
       is_same<Relationship, execution::relationship_t::continuation_t>::value);
   p.v = p.p = 0;
+}
+
+template <typename Blocking, typename Relationship, typename Allocator>
+void basic_system_executor<Blocking, Relationship, Allocator>::do_execute(
+    detail::executor_function&& f, execution::blocking_t::never_t) const
+{
+  system_context& ctx = detail::global<system_context>();
+
+  bool is_continuation =
+    is_same<Relationship, execution::relationship_t::continuation_t>::value;
+
+  if (is_continuation)
+  {
+    WEBCPP_ASIO_BACKEND_HANDLER_CREATION((ctx, *f.get(),
+          "system_executor", &ctx, 0, "execute(blk=never,rel=cont)"));
+  }
+  else
+  {
+    WEBCPP_ASIO_BACKEND_HANDLER_CREATION((ctx, *f.get(),
+          "system_executor", &ctx, 0, "execute(blk=never,rel=fork)"));
+  }
+
+  ctx.scheduler_.post_immediate_completion(f.release(), is_continuation);
 }
 
 #if !defined(WEBCPP_ASIO_BACKEND_NO_TS_EXECUTORS)

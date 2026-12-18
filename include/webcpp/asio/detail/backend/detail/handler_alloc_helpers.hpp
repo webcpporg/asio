@@ -29,7 +29,7 @@
     Handler* h; \
     op* v; \
     op* p; \
-    ~ptr() \
+    WEBCPP_ASIO_BACKEND_ALWAYS_INLINE ~ptr() \
     { \
       reset(); \
     } \
@@ -45,7 +45,7 @@
                 ::webcpp::asio_backend::get_associated_allocator(handler))); \
       return a.allocate(1); \
     } \
-    void reset() \
+    WEBCPP_ASIO_BACKEND_ALWAYS_INLINE void reset() \
     { \
       if (p) \
       { \
@@ -80,7 +80,7 @@
     const Alloc* a; \
     void* v; \
     op* p; \
-    ~ptr() \
+    WEBCPP_ASIO_BACKEND_ALWAYS_INLINE ~ptr() \
     { \
       reset(); \
     } \
@@ -93,7 +93,7 @@
               Alloc, purpose>::get(a)); \
       return a1.allocate(1); \
     } \
-    void reset() \
+    WEBCPP_ASIO_BACKEND_ALWAYS_INLINE void reset() \
     { \
       if (p) \
       { \

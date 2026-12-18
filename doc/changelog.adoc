@@ -16,7 +16,7 @@ Changes prepared for the first WebCPP release.
 // tag::unreleased[]
 * *Breaking change:* Changed a page's resolver results into webcpp's own, holding their one entry in place and allocating nothing; a host over 254 bytes reports `host_not_found`.
 * *Breaking change:* Removed `/webcpp/asio//cobalt` and `cobalt_ssl`; link `/webcpp/cobalt//cobalt` or `cobalt_ssl`.
-* *Breaking change:* Changed builds outside b2: link `src/browser/entry_stacks.js` with `--js-library`, and with pthreads pass `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create`.
+* *Breaking change:* Changed builds to use Boost.Asio 1.93. Outside b2, link `src/browser/entry_stacks.js` with `--js-library`, and with pthreads pass `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create`.
 * Fixed browser runs from a suspendable export while another entry stack is suspended or runs below it: they are refused instead of corrupting memory.
 * Fixed browser timers spinning for their last millisecond, in every context: they sleep, up to 1 ms late, and a page's repeated timer waits at least the browser's 4 ms.
 * Fixed browser waits and turn budgets so worker proxy messages and a worker's own Promises complete, and posted completions after JavaScript reentry with concurrency hint one.

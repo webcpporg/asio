@@ -34,8 +34,7 @@ struct system_context::thread_function
     try
     {
 #endif// !defined(WEBCPP_ASIO_BACKEND_NO_EXCEPTIONS)
-      boost::system::error_code ec;
-      scheduler_->run(ec);
+      scheduler_->run();
 #if !defined(WEBCPP_ASIO_BACKEND_NO_EXCEPTIONS)
     }
     catch (...)

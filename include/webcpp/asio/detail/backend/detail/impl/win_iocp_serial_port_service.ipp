@@ -23,6 +23,7 @@
 
 #include <cstring>
 #include <webcpp/asio/detail/backend/detail/win_iocp_serial_port_service.hpp>
+#include <webcpp/asio/detail/backend/error.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 
@@ -166,7 +167,7 @@ boost::system::error_code win_iocp_serial_port_service::do_set_option(
     return ec;
   }
 
-  ec = boost::system::error_code();
+  ::webcpp::asio_backend::error::clear(ec);
   return ec;
 }
 

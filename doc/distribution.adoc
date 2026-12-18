@@ -14,7 +14,7 @@ the native context. WebAssembly selects a versioned implementation shipped with
 the library. Header selection is explicit in `config.hpp`; it does not depend
 on B2 applying patches or putting replacement Boost headers first.
 
-Use matching Boost 1.92 dependencies with this source snapshot. All translation
+Use {cpp}23 and Boost 1.93.0 with this source snapshot. All translation
 units and compiled bridge sources must use the same target, exception mode and
 thread ABI. A config macro cannot supply a runtime capability or change the
 compiler's ABI.

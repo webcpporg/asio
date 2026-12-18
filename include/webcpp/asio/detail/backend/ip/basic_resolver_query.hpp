@@ -27,7 +27,7 @@ namespace webcpp { namespace asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 namespace ip {
 
-/// An query to be passed to a resolver.
+/// A query to be passed to a resolver.
 /**
  * The ::webcpp::asio_backend::ip::basic_resolver_query class template describes a query
  * that can be passed to a resolver.

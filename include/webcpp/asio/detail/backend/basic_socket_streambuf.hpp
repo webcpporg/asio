@@ -27,6 +27,7 @@
 #include <webcpp/asio/detail/backend/detail/buffer_sequence_adapter.hpp>
 #include <webcpp/asio/detail/backend/detail/memory.hpp>
 #include <webcpp/asio/detail/backend/detail/throw_error.hpp>
+#include <webcpp/asio/detail/backend/error.hpp>
 #include <webcpp/asio/detail/backend/io_context.hpp>
 #include <webcpp/asio/detail/backend/steady_timer.hpp>
 
@@ -148,7 +149,7 @@ public:
     put_buffer_.swap(other.put_buffer_);
     setg(other.eback(), other.gptr(), other.egptr());
     setp(other.pptr(), other.epptr());
-    other.ec_ = boost::system::error_code();
+    ::webcpp::asio_backend::error::clear(other.ec_);
     other.expiry_time_ = max_expiry_time();
     other.init_buffers();
   }
@@ -165,7 +166,7 @@ public:
     put_buffer_.swap(other.put_buffer_);
     setg(other.eback(), other.gptr(), other.egptr());
     setp(other.pptr(), other.epptr());
-    other.ec_ = boost::system::error_code();
+    ::webcpp::asio_backend::error::clear(other.ec_);
     other.expiry_time_ = max_expiry_time();
     other.put_buffer_.resize(buffer_size);
     other.init_buffers();
@@ -189,7 +190,7 @@ public:
   basic_socket_streambuf* connect(const endpoint_type& endpoint)
   {
     init_buffers();
-    ec_ = boost::system::error_code();
+    ::webcpp::asio_backend::error::clear(ec_);
     this->connect_to_endpoints(&endpoint, &endpoint + 1);
     return !ec_ ? this : 0;
   }

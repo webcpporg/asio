@@ -37,7 +37,7 @@ namespace multicast {
  * ::webcpp::asio_backend::ip::udp::socket socket(my_context);
  * ...
  * ::webcpp::asio_backend::ip::address multicast_address =
- *   ::webcpp::asio_backend::ip::address::from_string("225.0.0.1");
+ *   ::webcpp::asio_backend::ip::make_address("225.0.0.1");
  * ::webcpp::asio_backend::ip::multicast::join_group option(multicast_address);
  * socket.set_option(option);
  * @endcode
@@ -65,7 +65,7 @@ typedef ::webcpp::asio_backend::ip::detail::socket_option::multicast_request<
  * ::webcpp::asio_backend::ip::udp::socket socket(my_context);
  * ...
  * ::webcpp::asio_backend::ip::address multicast_address =
- *   ::webcpp::asio_backend::ip::address::from_string("225.0.0.1");
+ *   ::webcpp::asio_backend::ip::make_address("225.0.0.1");
  * ::webcpp::asio_backend::ip::multicast::leave_group option(multicast_address);
  * socket.set_option(option);
  * @endcode
@@ -97,7 +97,7 @@ typedef ::webcpp::asio_backend::ip::detail::socket_option::multicast_request<
  * ::webcpp::asio_backend::ip::udp::socket socket(my_context);
  * ...
  * ::webcpp::asio_backend::ip::address_v4 local_interface =
- *   ::webcpp::asio_backend::ip::address_v4::from_string("1.2.3.4");
+ *   ::webcpp::asio_backend::ip::make_address_v4("1.2.3.4");
  * ::webcpp::asio_backend::ip::multicast::outbound_interface option(local_interface);
  * socket.set_option(option);
  * @endcode

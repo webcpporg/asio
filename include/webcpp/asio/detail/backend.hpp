@@ -63,11 +63,15 @@
 #include <webcpp/asio/detail/backend/cancellation_signal.hpp>
 #include <webcpp/asio/detail/backend/cancellation_state.hpp>
 #include <webcpp/asio/detail/backend/cancellation_type.hpp>
+#include <webcpp/asio/detail/backend/channel.hpp>
+#include <webcpp/asio/detail/backend/channel_error.hpp>
+#include <webcpp/asio/detail/backend/channel_traits.hpp>
 #include <webcpp/asio/detail/backend/co_composed.hpp>
 #include <webcpp/asio/detail/backend/co_spawn.hpp>
 #include <webcpp/asio/detail/backend/completion_condition.hpp>
 #include <webcpp/asio/detail/backend/compose.hpp>
 #include <webcpp/asio/detail/backend/composed.hpp>
+#include <webcpp/asio/detail/backend/concurrent_channel.hpp>
 #include <webcpp/asio/detail/backend/config.hpp>
 #include <webcpp/asio/detail/backend/connect.hpp>
 #include <webcpp/asio/detail/backend/connect_pipe.hpp>
@@ -79,6 +83,7 @@
 #include <webcpp/asio/detail/backend/detached.hpp>
 #include <webcpp/asio/detail/backend/dispatch.hpp>
 #include <webcpp/asio/detail/backend/disposition.hpp>
+#include <webcpp/asio/detail/backend/eager.hpp>
 #include <webcpp/asio/detail/backend/error.hpp>
 #include <webcpp/asio/detail/backend/execution.hpp>
 #include <webcpp/asio/detail/backend/execution/allocator.hpp>
@@ -94,6 +99,7 @@
 #include <webcpp/asio/detail/backend/execution/outstanding_work.hpp>
 #include <webcpp/asio/detail/backend/execution/prefer_only.hpp>
 #include <webcpp/asio/detail/backend/execution/relationship.hpp>
+#include <webcpp/asio/detail/backend/execution/staging_executor.hpp>
 #include <webcpp/asio/detail/backend/executor.hpp>
 #include <webcpp/asio/detail/backend/executor_work_guard.hpp>
 #include <webcpp/asio/detail/backend/file_base.hpp>
@@ -134,9 +140,11 @@
 #include <webcpp/asio/detail/backend/is_contiguous_iterator.hpp>
 #include <webcpp/asio/detail/backend/is_executor.hpp>
 #include <webcpp/asio/detail/backend/is_read_buffered.hpp>
+#include <webcpp/asio/detail/backend/is_shallow_mutable_sequence.hpp>
 #include <webcpp/asio/detail/backend/is_write_buffered.hpp>
 #include <webcpp/asio/detail/backend/multiple_exceptions.hpp>
 #include <webcpp/asio/detail/backend/packaged_task.hpp>
+#include <webcpp/asio/detail/backend/piping.hpp>
 #include <webcpp/asio/detail/backend/placeholders.hpp>
 #include <webcpp/asio/detail/backend/posix/basic_descriptor.hpp>
 #include <webcpp/asio/detail/backend/posix/basic_stream_descriptor.hpp>
@@ -171,6 +179,7 @@
 #include <webcpp/asio/detail/backend/system_timer.hpp>
 #include <webcpp/asio/detail/backend/this_coro.hpp>
 #include <webcpp/asio/detail/backend/thread_pool.hpp>
+#include <webcpp/asio/detail/backend/trampoline.hpp>
 #include <webcpp/asio/detail/backend/use_awaitable.hpp>
 #include <webcpp/asio/detail/backend/use_future.hpp>
 #include <webcpp/asio/detail/backend/uses_executor.hpp>

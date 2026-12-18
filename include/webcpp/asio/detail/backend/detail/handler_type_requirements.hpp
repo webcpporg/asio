@@ -180,6 +180,60 @@ struct handler_type_requirements
             ::webcpp::asio_backend::detail::lvref<const std::size_t>()), \
         char(0))> WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
 
+#define WEBCPP_ASIO_BACKEND_READ_MULTI_HANDLER_CHECK( \
+    handler_type, handler) \
+  \
+  typedef WEBCPP_ASIO_BACKEND_HANDLER_TYPE(handler_type, \
+      void(boost::system::error_code, std::size_t)) \
+    asio_true_handler_type; \
+  \
+  WEBCPP_ASIO_BACKEND_HANDLER_TYPE_REQUIREMENTS_ASSERT( \
+      sizeof(::webcpp::asio_backend::detail::two_arg_handler_test( \
+          ::webcpp::asio_backend::detail::rvref< \
+            asio_true_handler_type>(), \
+          static_cast<const boost::system::error_code*>(0), \
+          static_cast<const std::size_t*>(0))) == 1, \
+      "ReadMultiHandler type requirements not met") \
+  \
+  typedef ::webcpp::asio_backend::detail::handler_type_requirements< \
+      sizeof( \
+        ::webcpp::asio_backend::detail::argbyv( \
+          ::webcpp::asio_backend::detail::rvref< \
+            asio_true_handler_type>())) + \
+      sizeof( \
+        ::webcpp::asio_backend::detail::rorlvref< \
+          asio_true_handler_type>()( \
+            ::webcpp::asio_backend::detail::lvref<const boost::system::error_code>(), \
+            ::webcpp::asio_backend::detail::lvref<const std::size_t>()), \
+        char(0))> WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
+
+#define WEBCPP_ASIO_BACKEND_WRITE_MULTI_HANDLER_CHECK( \
+    handler_type, handler) \
+  \
+  typedef WEBCPP_ASIO_BACKEND_HANDLER_TYPE(handler_type, \
+      void(boost::system::error_code, std::size_t)) \
+    asio_true_handler_type; \
+  \
+  WEBCPP_ASIO_BACKEND_HANDLER_TYPE_REQUIREMENTS_ASSERT( \
+      sizeof(::webcpp::asio_backend::detail::two_arg_handler_test( \
+          ::webcpp::asio_backend::detail::rvref< \
+            asio_true_handler_type>(), \
+          static_cast<const boost::system::error_code*>(0), \
+          static_cast<const std::size_t*>(0))) == 1, \
+      "WriteMultiHandler type requirements not met") \
+  \
+  typedef ::webcpp::asio_backend::detail::handler_type_requirements< \
+      sizeof( \
+        ::webcpp::asio_backend::detail::argbyv( \
+          ::webcpp::asio_backend::detail::rvref< \
+            asio_true_handler_type>())) + \
+      sizeof( \
+        ::webcpp::asio_backend::detail::rorlvref< \
+          asio_true_handler_type>()( \
+            ::webcpp::asio_backend::detail::lvref<const boost::system::error_code>(), \
+            ::webcpp::asio_backend::detail::lvref<const std::size_t>()), \
+        char(0))> WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
+
 #define WEBCPP_ASIO_BACKEND_ACCEPT_HANDLER_CHECK( \
     handler_type, handler) \
   \
@@ -478,6 +532,14 @@ struct handler_type_requirements
   typedef int WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
 
 #define WEBCPP_ASIO_BACKEND_WRITE_HANDLER_CHECK( \
+    handler_type, handler) \
+  typedef int WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
+
+#define WEBCPP_ASIO_BACKEND_READ_MULTI_HANDLER_CHECK( \
+    handler_type, handler) \
+  typedef int WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
+
+#define WEBCPP_ASIO_BACKEND_WRITE_MULTI_HANDLER_CHECK( \
     handler_type, handler) \
   typedef int WEBCPP_ASIO_BACKEND_UNUSED_TYPEDEF
 

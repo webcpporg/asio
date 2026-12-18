@@ -23,6 +23,7 @@
 #if defined(WEBCPP_ASIO_BACKEND_HAS_PIPE)
 
 #include <webcpp/asio/detail/backend/connect_pipe.hpp>
+#include <webcpp/asio/detail/backend/error.hpp>
 
 #if defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
 # include <cstdio>

@@ -22,6 +22,8 @@
 # include <webcpp/asio/detail/backend/detail/null_reactor.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 # include <webcpp/asio/detail/backend/detail/null_reactor.hpp>
+#elif defined(WEBCPP_ASIO_BACKEND_ENABLE_SPIN_REACTOR)
+# include <webcpp/asio/detail/backend/detail/spin_reactor.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_EPOLL)
 # include <webcpp/asio/detail/backend/detail/epoll_reactor.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE)
@@ -40,6 +42,8 @@ namespace detail {
 typedef null_reactor reactor;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 typedef null_reactor reactor;
+#elif defined(WEBCPP_ASIO_BACKEND_ENABLE_SPIN_REACTOR)
+typedef spin_reactor reactor;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_EPOLL)
 typedef epoll_reactor reactor;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE)

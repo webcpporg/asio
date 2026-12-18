@@ -42,7 +42,7 @@ public:
   {
   }
 
-  static status do_perform(reactor_op* base)
+  static WEBCPP_ASIO_BACKEND_ALWAYS_INLINE status do_perform(reactor_op* base)
   {
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);
     reactive_socket_connect_op_base* o(
@@ -79,8 +79,7 @@ public:
   }
 
   static void do_complete(void* owner, operation* base,
-      const boost::system::error_code& /*ec*/,
-      std::size_t /*bytes_transferred*/)
+      int /*error_value*/, std::size_t /*bytes_transferred*/)
   {
     // Take ownership of the handler object.
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);

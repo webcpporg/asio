@@ -818,7 +818,7 @@ void context_operations_use_the_supplied_allocator() {
 #endif
     BOOST_TEST_GT(given, 0U);
 #if defined(WEBCPP_TARGET_NATIVE) && defined(BOOST_ASIO_HAS_IOCP)
-    // Native identity retains Boost 1.92's IOCP timer-thread allocation.
+    // Native identity retains Boost 1.93's IOCP timer-thread allocation.
     // This negative witness must stop passing when upstream fixes routing.
     BOOST_TEST_GT(operator_new_calls, 0U);
     std::puts(

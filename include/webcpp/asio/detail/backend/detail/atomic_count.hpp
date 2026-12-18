@@ -23,7 +23,12 @@
 #else // !defined(WEBCPP_ASIO_BACKEND_HAS_THREADS)
 # include <atomic>
 # if defined(WEBCPP_ASIO_BACKEND_HAS_THREAD_SANITIZER)
-#  include <sanitizer/tsan_interface.h>
+#  if defined(WEBCPP_ASIO_BACKEND_HAS_SANITIZER_TSAN_INTERFACE)
+#   include <sanitizer/tsan_interface.h>
+#  else // defined(WEBCPP_ASIO_BACKEND_HAS_SANITIZER_TSAN_INTERFACE)
+extern "C" void __tsan_acquire(void* addr);
+extern "C" void __tsan_release(void* addr);
+#  endif // defined(WEBCPP_ASIO_BACKEND_HAS_SANITIZER_TSAN_INTERFACE)
 # endif // defined(WEBCPP_ASIO_BACKEND_HAS_THREAD_SANITIZER)
 #endif // !defined(WEBCPP_ASIO_BACKEND_HAS_THREADS)
 

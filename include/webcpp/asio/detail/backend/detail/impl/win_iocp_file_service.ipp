@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 #include <webcpp/asio/detail/backend/detail/memory.hpp>
 #include <webcpp/asio/detail/backend/detail/win_iocp_file_service.hpp>
+#include <webcpp/asio/detail/backend/error.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 

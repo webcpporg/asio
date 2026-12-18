@@ -28,6 +28,8 @@ typedef class winrt_timer_scheduler timer_scheduler;
 typedef class win_iocp_io_context timer_scheduler;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 typedef class io_uring_service timer_scheduler;
+#elif defined(WEBCPP_ASIO_BACKEND_ENABLE_SPIN_REACTOR)
+typedef class spin_reactor timer_scheduler;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_EPOLL)
 typedef class epoll_reactor timer_scheduler;
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE)

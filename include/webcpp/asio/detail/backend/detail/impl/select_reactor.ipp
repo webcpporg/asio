@@ -25,6 +25,7 @@
       && !defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE) \
       && !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME))
 
+#include <webcpp/asio/detail/backend/detail/assert.hpp>
 #include <webcpp/asio/detail/backend/detail/fd_set_adapter.hpp>
 #include <webcpp/asio/detail/backend/detail/select_reactor.hpp>
 #include <webcpp/asio/detail/backend/detail/signal_blocker.hpp>
@@ -159,23 +160,23 @@ void select_reactor::call_post_immediate_completion(
       op, is_continuation);
 }
 
-void select_reactor::start_op(int op_type, socket_type descriptor,
-    select_reactor::per_descriptor_data&, reactor_op* op, bool is_continuation,
-    bool, void (*on_immediate)(operation*, bool, const void*),
-    const void* immediate_arg)
+bool select_reactor::start_unready_op(int op_type, socket_type descriptor,
+    ::webcpp::asio_backend::detail::mutex::scoped_lock& lock, reactor_op* op)
 {
-  ::webcpp::asio_backend::detail::mutex::scoped_lock lock(mutex_);
+  WEBCPP_ASIO_BACKEND_ASSERT(lock.locked());
 
   if (shutdown_)
   {
-    on_immediate(op, is_continuation, immediate_arg);
-    return;
+    lock.unlock();
+    return true;
   }
 
   bool first = op_queue_[op_type].enqueue_operation(descriptor, op);
   scheduler_.work_started();
   if (first)
     interrupter_.interrupt();
+
+  return false;
 }
 
 void select_reactor::cancel_ops(socket_type descriptor,
@@ -357,7 +358,7 @@ void select_reactor::run_thread()
 }
 
 void select_reactor::restart_reactor::do_complete(void* owner, operation* base,
-    const boost::system::error_code& /*ec*/, std::size_t /*bytes_transferred*/)
+    int /*error_value*/, std::size_t /*bytes_transferred*/)
 {
   if (owner)
   {
@@ -454,6 +455,7 @@ WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_END
       && !defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE) \
       && !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME))
 
+#include <webcpp/asio/detail/backend/detail/assert.hpp>
 #include <webcpp/asio/detail/backend/detail/fd_set_adapter.hpp>
 #include <webcpp/asio/detail/backend/detail/select_reactor.hpp>
 #include <webcpp/asio/detail/backend/detail/signal_blocker.hpp>
@@ -585,23 +587,23 @@ void select_reactor::call_post_immediate_completion(
       op, is_continuation);
 }
 
-void select_reactor::start_op(int op_type, socket_type descriptor,
-    select_reactor::per_descriptor_data&, reactor_op* op, bool is_continuation,
-    bool, void (*on_immediate)(operation*, bool, const void*),
-    const void* immediate_arg)
+bool select_reactor::start_unready_op(int op_type, socket_type descriptor,
+    ::webcpp::asio_backend::detail::mutex::scoped_lock& lock, reactor_op* op)
 {
-  ::webcpp::asio_backend::detail::mutex::scoped_lock lock(mutex_);
+  WEBCPP_ASIO_BACKEND_ASSERT(lock.locked());
 
   if (shutdown_)
   {
-    on_immediate(op, is_continuation, immediate_arg);
-    return;
+    lock.unlock();
+    return true;
   }
 
   bool first = op_queue_[op_type].enqueue_operation(descriptor, op);
   scheduler_.work_started();
   if (first)
     interrupter_.interrupt();
+
+  return false;
 }
 
 void select_reactor::cancel_ops(socket_type descriptor,
@@ -751,7 +753,7 @@ void select_reactor::run_thread()
 }
 
 void select_reactor::restart_reactor::do_complete(void* owner, operation* base,
-    const boost::system::error_code& /*ec*/, std::size_t /*bytes_transferred*/)
+    int /*error_value*/, std::size_t /*bytes_transferred*/)
 {
   if (owner)
   {

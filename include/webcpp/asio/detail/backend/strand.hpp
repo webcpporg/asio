@@ -17,6 +17,7 @@
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
 #include <webcpp/asio/detail/backend/detail/config.hpp>
+#include <webcpp/asio/detail/backend/detail/native_executors.hpp>
 #include <webcpp/asio/detail/backend/detail/strand_executor_service.hpp>
 #include <webcpp/asio/detail/backend/detail/type_traits.hpp>
 #include <webcpp/asio/detail/backend/execution/blocking.hpp>
@@ -463,6 +464,22 @@ make_strand(ExecutionContext& ctx,
 
 #if !defined(GENERATING_DOCUMENTATION)
 
+namespace detail {
+
+template <typename Executor>
+struct native_outstanding_work_kind<strand<Executor>>
+{
+  using type = conditional_t<
+      is_same<
+        native_outstanding_work_kind_t<Executor>,
+        native_outstanding_work_kinds::native
+      >::value,
+      native_outstanding_work_kinds::native,
+      native_outstanding_work_kinds::none
+    >;
+};
+
+} // namespace detail
 namespace traits {
 
 #if !defined(WEBCPP_ASIO_BACKEND_HAS_DEDUCED_EQUALITY_COMPARABLE_TRAIT)

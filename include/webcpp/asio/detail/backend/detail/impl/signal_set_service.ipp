@@ -24,6 +24,7 @@
 #include <webcpp/asio/detail/backend/detail/signal_set_service.hpp>
 #include <webcpp/asio/detail/backend/detail/static_mutex.hpp>
 #include <webcpp/asio/detail/backend/detail/throw_exception.hpp>
+#include <webcpp/asio/detail/backend/error.hpp>
 
 #if defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 # include <webcpp/asio/detail/backend/detail/io_uring_service.hpp>
@@ -153,8 +154,7 @@ public:
 # endif // defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 
   static void do_complete(void* /*owner*/, operation* base,
-      const boost::system::error_code& /*ec*/,
-      std::size_t /*bytes_transferred*/)
+      int /*error_value*/, std::size_t /*bytes_transferred*/)
   {
     pipe_read_op* o(static_cast<pipe_read_op*>(base));
     delete o;
@@ -425,7 +425,7 @@ boost::system::error_code signal_set_service::add(
     ++state->registration_count_[signal_number];
   }
 
-  ec = boost::system::error_code();
+  ::webcpp::asio_backend::error::clear(ec);
   return ec;
 }
 
@@ -498,7 +498,7 @@ boost::system::error_code signal_set_service::remove(
     delete reg;
   }
 
-  ec = boost::system::error_code();
+  ::webcpp::asio_backend::error::clear(ec);
   return ec;
 }
 
@@ -553,7 +553,7 @@ boost::system::error_code signal_set_service::clear(
     delete reg;
   }
 
-  ec = boost::system::error_code();
+  ::webcpp::asio_backend::error::clear(ec);
   return ec;
 }
 
@@ -579,7 +579,7 @@ boost::system::error_code signal_set_service::cancel(
 
   scheduler_.post_deferred_completions(ops);
 
-  ec = boost::system::error_code();
+  ::webcpp::asio_backend::error::clear(ec);
   return ec;
 }
 

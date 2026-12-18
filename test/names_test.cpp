@@ -12,6 +12,8 @@
 #include <webcpp/test/exit_status.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <webcpp/asio/channel.hpp>
+#include <webcpp/asio/experimental/channel.hpp>
 #include <webcpp/asio/io_context.hpp>
 #include <webcpp/asio/post.hpp>
 #include <webcpp/asio/steady_timer.hpp>
@@ -25,9 +27,15 @@
 #define WEBCPP_TEST_TURN_LIMIT 100
 #endif
 
+// Boost 1.93 promotes channels while retaining the experimental spelling as an alias.
+using channel_signature = void(boost::system::error_code, unsigned);
+static_assert(std::is_same_v<webcpp::asio::channel<channel_signature>,
+                             webcpp::asio::experimental::channel<channel_signature>>);
 static_assert(std::is_base_of_v<webcpp::asio_backend::io_context, webcpp::asio::io_context>);
 #ifdef WEBCPP_TARGET_NATIVE
 static_assert(std::is_same_v<webcpp::asio::io_context, boost::asio::io_context>);
+static_assert(std::is_same_v<webcpp::asio::channel<channel_signature>,
+                             boost::asio::channel<channel_signature>>);
 #endif
 static_assert(std::is_convertible_v<webcpp::asio::io_context&, webcpp::asio_backend::io_context&>);
 static_assert(std::is_same_v<webcpp::asio::io_context::executor_type,
