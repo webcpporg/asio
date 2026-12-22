@@ -88,13 +88,14 @@ void concurrent_lookups() {
     tcp::resolver resolver(context);
     int http = 0;
     int https = 0;
-    auto check = [](int& count, unsigned short port) {
+    const auto check = [](int& count, unsigned short port) {
         return [&count, port](boost::system::error_code ec,
                               const tcp::resolver::results_type& result) {
             BOOST_TEST(!ec);
             BOOST_TEST(!result.empty());
-            for (const auto& entry : result)
+            for (const auto& entry : result) {
                 BOOST_TEST_EQ(entry.endpoint().port(), port);
+            }
             ++count;
         };
     };
