@@ -7,19 +7,19 @@
 #ifdef WEBCPP_TEST_LOCAL_BASIC_ENDPOINT
 // expected-error@webcpp/asio/local/basic_endpoint.hpp:* {{local sockets require native}}
 #include <webcpp/asio/local/basic_endpoint.hpp>
-#elif defined(WEBCPP_TEST_LOCAL_CONNECT_PAIR)
+#elifdef WEBCPP_TEST_LOCAL_CONNECT_PAIR
 // expected-error@webcpp/asio/local/connect_pair.hpp:* {{local sockets require native}}
 #include <webcpp/asio/local/connect_pair.hpp>
-#elif defined(WEBCPP_TEST_LOCAL_DATAGRAM_PROTOCOL)
+#elifdef WEBCPP_TEST_LOCAL_DATAGRAM_PROTOCOL
 // expected-error@webcpp/asio/local/datagram_protocol.hpp:* {{local sockets require native}}
 #include <webcpp/asio/local/datagram_protocol.hpp>
-#elif defined(WEBCPP_TEST_LOCAL_SEQ_PACKET_PROTOCOL)
+#elifdef WEBCPP_TEST_LOCAL_SEQ_PACKET_PROTOCOL
 // expected-error@webcpp/asio/local/seq_packet_protocol.hpp:* {{local sockets require native}}
 #include <webcpp/asio/local/seq_packet_protocol.hpp>
-#elif defined(WEBCPP_TEST_LOCAL_STREAM_PROTOCOL)
+#elifdef WEBCPP_TEST_LOCAL_STREAM_PROTOCOL
 // expected-error@webcpp/asio/local/stream_protocol.hpp:* {{local sockets require native}}
 #include <webcpp/asio/local/stream_protocol.hpp>
-#elif defined(WEBCPP_TEST_LOCAL_UMBRELLA)
+#elifdef WEBCPP_TEST_LOCAL_UMBRELLA
 #include <webcpp/asio.hpp>
 
 // A portable umbrella must not expose a capability the public config disables.

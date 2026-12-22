@@ -56,7 +56,7 @@ int register_poll(void* value, poll_state_t* state, short events) {
         poll_borrow_pollable_t{static_cast<descriptor_storage*>(value)->owner->handle});
 }
 
-constexpr descriptor_vtable_t operations = []() constexpr noexcept {
+constexpr descriptor_vtable_t operations = [] constexpr noexcept {
     descriptor_vtable_t value{};
     value.free = release_storage;
     value.poll_register = register_poll;

@@ -116,7 +116,7 @@ void completion_tokens_work() {
 #ifndef WEBCPP_ASIO_NO_EXCEPTIONS
     webcpp::asio::co_spawn(
         io,
-        [&]() -> webcpp::asio::awaitable<void> {
+        [&] -> webcpp::asio::awaitable<void> {
             const auto value =
                 co_await async_await(io.get_executor(), val(8), webcpp::asio::use_awaitable);
             BOOST_TEST_EQ(value.as<int>(), 8);

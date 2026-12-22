@@ -24,7 +24,7 @@ namespace {
     auto& bridge = webcpp::asio::use_service<webcpp::asio::browser::bridge>(io);
 #ifdef WEBCPP_TEST_ASIO_DELIVER
     bridge.deliver(1, emscripten::val::undefined());
-#elif defined(WEBCPP_TEST_ASIO_SET_DELIVERING)
+#elifdef WEBCPP_TEST_ASIO_SET_DELIVERING
     bridge.delivering(false);
 #endif
     return bridge.delivering();
