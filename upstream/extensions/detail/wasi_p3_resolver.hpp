@@ -241,7 +241,10 @@ class wasi_resolve_op : public reactor_op, public wasi_resolver_node {
             return false;
         }
         waiting_ = true;
-        reactor_.start_op(select_reactor::read_op, fd_, reactor_data_, this, false, false);
+        // Wait for descriptor readiness before touching the host result.
+        // Boost 1.93 leaves immediate completion to the caller.
+        if (reactor_.start_op<select_reactor::read_op, nullptr>(fd_, reactor_data_, this))
+            reactor_.post_immediate_completion(this, false);
         return true;
     }
 

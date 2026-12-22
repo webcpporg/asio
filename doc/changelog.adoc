@@ -33,8 +33,8 @@ minimum 4 ms repeat interval on pages.
 * Added WASIp2/P3 networking, UDP gather and scatter, asynchronous forward DNS, CLI streams, P3
 cooperative threads, WASI TLS, source-built OpenSSL and replaceable embedded CA certificates.
 * Changed `make_tls_client_context` to `+[[nodiscard]]+` and fixed capability checks,
-configuration propagation, resolver allocation, Cobalt TLS cancellation and TLS error
-comparisons across shared libraries.
+configuration propagation, resolver allocation, WASI resolver builds with Boost 1.93,
+Cobalt TLS cancellation and cross-library TLS error comparisons.
 * Updated the guides, compiled examples and MrDocs reference with performance, memory, yield and
 Asyncify stack measurements for release builds linked at `-O3`.
 // end::unreleased[]
