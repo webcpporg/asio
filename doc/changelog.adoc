@@ -14,6 +14,12 @@ Changes prepared for the first WebCPP release.
 === Unreleased
 
 // tag::unreleased[]
+// end::unreleased[]
+
+[#asio-changelog-0-1-0]
+=== webcpp 0.1.0
+
+// tag::0.1.0[]
 * *Breaking change:* Changed builds to require Boost.Asio 1.93, linking
 `src/browser/entry_stacks.js` with `--js-library` outside b2 and passing
 `-Wl,--wrap=__syscall_poll` and `-Wl,--wrap=pthread_create` for pthreads.
@@ -37,4 +43,4 @@ configuration propagation, resolver allocation, WASI resolver builds with Boost 
 Cobalt TLS cancellation and cross-library TLS error comparisons.
 * Updated the guides, compiled examples and MrDocs reference with performance, memory, yield and
 Asyncify stack measurements for release builds linked at `-O3`.
-// end::unreleased[]
+// end::0.1.0[]
