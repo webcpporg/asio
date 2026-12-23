@@ -5,7 +5,7 @@ pinned implementation under `include/webcpp/asio/detail/backend/`; its namespace
 configuration macros, guards and internal includes are isolated from Boost.Asio.
 Consumers never apply a patch or manufacture a replacement `boost/asio` tree.
 
-`pin.json` identifies the upstream Boost 1.92 headers by SHA-256. The correction
+`pin.json` identifies the upstream Boost 1.93 headers by SHA-256. The correction
 manifest verifies every before/after input to the port. The private headers
 select WASI corrections only for WASIp2/P3; Emscripten retains the corresponding
 upstream algorithm where those changes are WASI-specific. Common corrections

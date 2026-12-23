@@ -17,7 +17,7 @@
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
 #include <webcpp/asio/detail/backend/detail/config.hpp>
-
+#include <webcpp/asio/detail/backend/error.hpp>
 #include <webcpp/asio/detail/backend/ssl/detail/engine.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
@@ -50,7 +50,7 @@ public:
       // The engine only generates an eof when the shutdown notification has
       // been received from the peer. This indicates that the shutdown has
       // completed successfully, and thus need not be returned to the caller.
-      ec = boost::system::error_code();
+      ::webcpp::asio_backend::error::clear(ec);
     }
   }
 

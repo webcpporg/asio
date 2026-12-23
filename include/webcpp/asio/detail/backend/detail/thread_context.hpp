@@ -18,15 +18,15 @@
 
 #include <climits>
 #include <cstddef>
-#include <webcpp/asio/detail/backend/detail/call_stack.hpp>
+// Needs thread_info_base's full definition for call_stack<thread_info_base>
+// below (key_type/key(), and the static_cast in top()/contains()).
+#include <webcpp/asio/detail/backend/detail/thread_info_base.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 
 namespace webcpp { namespace asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 namespace detail {
-
-class thread_info_base;
 
 // Base class for things that manage threads (scheduler, win_iocp_io_context).
 class thread_context
@@ -38,7 +38,7 @@ public:
 
 protected:
   // Per-thread call stack to track the state of each thread in the context.
-  typedef call_stack<thread_context, thread_info_base> thread_call_stack;
+  typedef call_stack<thread_info_base> thread_call_stack;
 };
 
 } // namespace detail

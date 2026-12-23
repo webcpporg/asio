@@ -90,7 +90,7 @@ def collect(boost: Path) -> dict[str, str]:
     for name, expected in pin["headers"].items():
         data = (boost / "boost/asio" / name).read_bytes()
         if digest(data) != expected:
-            raise ValueError("upstream header differs from the pinned Boost 1.92: " + name)
+            raise ValueError("upstream header differs from the pinned Boost 1.93: " + name)
         result[name] = data.decode()
     patches = json.loads((BUNDLE / "corrections.json").read_text())
     with tempfile.TemporaryDirectory(prefix="webcpp-asio-import-") as temporary:
@@ -126,7 +126,7 @@ def outputs(boost: Path) -> dict[str, str]:
     owned = set(pin["owned_facades"])
     umbrella = (boost / "boost/asio.hpp").read_bytes()
     if digest(umbrella) != pin["umbrella_sha256"]:
-        raise ValueError("upstream umbrella differs from the pinned Boost 1.92")
+        raise ValueError("upstream umbrella differs from the pinned Boost 1.93")
     umbrella_text = umbrella.decode()
     for name in (*NATIVE_ONLY, *LOCAL_SOCKET_HEADERS):
         umbrella_text = umbrella_text.replace(f"#include <boost/asio/{name}>\n", "")

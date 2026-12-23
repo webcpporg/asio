@@ -22,7 +22,6 @@
 #include <webcpp/asio/detail/backend/detail/concurrency_hint.hpp>
 #include <webcpp/asio/detail/backend/detail/limits.hpp>
 #include <webcpp/asio/detail/backend/detail/service_registry.hpp>
-#include <webcpp/asio/detail/backend/detail/throw_error.hpp>
 
 #if defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
 # include <webcpp/asio/detail/backend/detail/win_iocp_io_context.hpp>
@@ -60,34 +59,22 @@ io_context::~io_context()
 
 io_context::count_type io_context::run()
 {
-  boost::system::error_code ec;
-  count_type s = impl_.run(ec);
-  ::webcpp::asio_backend::detail::throw_error(ec);
-  return s;
+  return impl_.run();
 }
 
 io_context::count_type io_context::run_one()
 {
-  boost::system::error_code ec;
-  count_type s = impl_.run_one(ec);
-  ::webcpp::asio_backend::detail::throw_error(ec);
-  return s;
+  return impl_.run_one();
 }
 
 io_context::count_type io_context::poll()
 {
-  boost::system::error_code ec;
-  count_type s = impl_.poll(ec);
-  ::webcpp::asio_backend::detail::throw_error(ec);
-  return s;
+  return impl_.poll();
 }
 
 io_context::count_type io_context::poll_one()
 {
-  boost::system::error_code ec;
-  count_type s = impl_.poll_one(ec);
-  ::webcpp::asio_backend::detail::throw_error(ec);
-  return s;
+  return impl_.poll_one();
 }
 
 void io_context::stop()

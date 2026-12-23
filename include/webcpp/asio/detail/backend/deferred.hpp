@@ -22,6 +22,7 @@
 #include <webcpp/asio/detail/backend/async_result.hpp>
 #include <webcpp/asio/detail/backend/detail/type_traits.hpp>
 #include <webcpp/asio/detail/backend/detail/utility.hpp>
+#include <webcpp/asio/detail/backend/piping.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 
@@ -33,6 +34,13 @@ template <typename T>
 struct is_deferred : false_type
 {
 };
+
+#if !defined(GENERATING_DOCUMENTATION)
+template <typename T>
+struct supports_piping<T, enable_if_t<is_deferred<T>::value>> : true_type
+{
+};
+#endif // !defined(GENERATING_DOCUMENTATION)
 
 /// Helper type to wrap multiple completion signatures.
 template <typename... Signatures>
@@ -317,7 +325,7 @@ private:
         static_cast<initiation_t&&>(initiation_), token,
         std::get<I>(static_cast<init_args_t&&>(init_args_))...))
   {
-    return async_initiate<CompletionToken, Signature>(
+    WEBCPP_ASIO_BACKEND_INVOKE_INLINE return async_initiate<CompletionToken, Signature>(
         static_cast<initiation_t&&>(initiation_), token,
         std::get<I>(static_cast<init_args_t&&>(init_args_))...);
   }
@@ -353,7 +361,7 @@ public:
         static_cast<CompletionToken&&>(token),
         detail::index_sequence_for<InitArgs...>()))
   {
-    return this->invoke_helper(
+    WEBCPP_ASIO_BACKEND_INVOKE_INLINE return this->invoke_helper(
         static_cast<CompletionToken&&>(token),
         detail::index_sequence_for<InitArgs...>());
   }
@@ -371,7 +379,7 @@ public:
   }
 };
 
-/// Encapsulates a deferred asynchronous operation thas has multiple completion
+/// Encapsulates a deferred asynchronous operation that has multiple completion
 /// signatures.
 template <typename... Signatures, typename Initiation, typename... InitArgs>
 class WEBCPP_ASIO_BACKEND_NODISCARD deferred_async_operation<
@@ -510,7 +518,7 @@ public:
   {
   }
 
-  /// Invoke the conditional branch bsaed on the stored value.
+  /// Invoke the conditional branch based on the stored value.
   template <typename... Args>
   auto operator()(Args&&... args) &&
     -> decltype(static_cast<OnTrue&&>(on_true_)(static_cast<Args&&>(args)...))
@@ -626,6 +634,9 @@ public:
     /// Specify @c deferred_t as the default completion token type.
     typedef deferred_t default_completion_token_type;
 
+    /// The adapted executor type, without the default completion token.
+    typedef InnerExecutor executor_without_default;
+
     /// Construct the adapted executor from the inner executor type.
     template <typename InnerExecutor1>
     executor_with_default(const InnerExecutor1& ex,
@@ -695,17 +706,6 @@ public:
     return deferred_conditional<>(b);
   }
 };
-
-/// Pipe operator used to chain deferred operations.
-template <typename Head, typename Tail>
-inline auto operator|(Head head, Tail&& tail)
-  -> constraint_t<
-      is_deferred<Head>::value,
-      decltype(static_cast<Head&&>(head)(static_cast<Tail&&>(tail)))
-    >
-{
-  return static_cast<Head&&>(head)(static_cast<Tail&&>(tail));
-}
 
 /// A @ref completion_token object used to specify that an asynchronous
 /// operation should return a function object to lazily launch the operation.

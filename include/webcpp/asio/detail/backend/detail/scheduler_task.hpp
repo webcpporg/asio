@@ -17,6 +17,7 @@
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
 #include <webcpp/asio/detail/backend/detail/op_queue.hpp>
+#include <webcpp/asio/detail/backend/detail/operation.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 
@@ -24,14 +25,12 @@ namespace webcpp { namespace asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 namespace detail {
 
-class scheduler_operation;
-
 // Base class for all tasks that may be run by a scheduler.
 class scheduler_task
 {
 public:
   // Run the task once until interrupted or events are ready to be dispatched.
-  virtual void run(long usec, op_queue<scheduler_operation>& ops) = 0;
+  virtual void run(long usec, op_queue<operation>& ops) = 0;
 
   // Interrupt the task.
   virtual void interrupt() = 0;

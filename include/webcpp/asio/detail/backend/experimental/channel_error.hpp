@@ -16,8 +16,7 @@
 # pragma once
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
-#include <webcpp/asio/detail/backend/detail/config.hpp>
-#include <boost/system/error_code.hpp>
+#include <webcpp/asio/detail/backend/channel_error.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
 
@@ -25,67 +24,24 @@ namespace webcpp { namespace asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 namespace experimental {
 namespace error {
-
-enum channel_errors
-{
-  /// The channel was closed.
-  channel_closed = 1,
-
-  /// The channel was cancelled.
-  channel_cancelled = 2
-};
-
-extern WEBCPP_ASIO_BACKEND_DECL
-const boost::system::error_category& get_channel_category();
-
-WEBCPP_ASIO_BACKEND_INLINE_OR_STATIC_VARIABLE const boost::system::error_category&
-  channel_category WEBCPP_ASIO_BACKEND_UNUSED_VARIABLE
-  = ::webcpp::asio_backend::experimental::error::get_channel_category();
-
+  using ::webcpp::asio_backend::channel_errc::channel_errors;
+  using ::webcpp::asio_backend::channel_errc::channel_closed;
+  using ::webcpp::asio_backend::channel_errc::channel_cancelled;
+  using ::webcpp::asio_backend::channel_errc::get_channel_category;
+  WEBCPP_ASIO_BACKEND_INLINE_OR_STATIC_VARIABLE const boost::system::error_category&
+    channel_category WEBCPP_ASIO_BACKEND_UNUSED_VARIABLE
+    = ::webcpp::asio_backend::channel_errc::get_channel_category();
+  using ::webcpp::asio_backend::channel_errc::make_error_code;
 } // namespace error
 namespace channel_errc {
-  // Simulates a scoped enum.
-  using error::channel_closed;
-  using error::channel_cancelled;
+  using ::webcpp::asio_backend::channel_errc::channel_closed;
+  using ::webcpp::asio_backend::channel_errc::channel_cancelled;
 } // namespace channel_errc
 } // namespace experimental
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_END
 } // namespace asio
 } // namespace boost
 
-namespace boost {
-namespace system {
-
-template<> struct is_error_code_enum<
-    ::webcpp::asio_backend::experimental::error::channel_errors>
-{
-  static const bool value = true;
-};
-
-} // namespace system
-} // namespace boost
-
-namespace webcpp { namespace asio_backend {
-WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
-namespace experimental {
-namespace error {
-
-inline boost::system::error_code make_error_code(channel_errors e)
-{
-  return boost::system::error_code(
-      static_cast<int>(e), get_channel_category());
-}
-
-} // namespace error
-} // namespace experimental
-WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_END
-} // namespace asio
-} // namespace boost
-
 #include <webcpp/asio/detail/backend/detail/pop_options.hpp>
-
-#if defined(WEBCPP_ASIO_BACKEND_HEADER_ONLY)
-# include <webcpp/asio/detail/backend/experimental/impl/channel_error.ipp>
-#endif // defined(WEBCPP_ASIO_BACKEND_HEADER_ONLY)
 
 #endif // WEBCPP_ASIO_BACKEND_EXPERIMENTAL_CHANNEL_ERROR_HPP

@@ -16,12 +16,8 @@
 # pragma once
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
-#include <webcpp/asio/detail/backend/detail/config.hpp>
-#include <webcpp/asio/detail/backend/any_io_executor.hpp>
-#include <webcpp/asio/detail/backend/detail/type_traits.hpp>
-#include <webcpp/asio/detail/backend/execution/executor.hpp>
-#include <webcpp/asio/detail/backend/is_executor.hpp>
-#include <webcpp/asio/detail/backend/experimental/basic_concurrent_channel.hpp>
+#include <webcpp/asio/detail/backend/concurrent_channel.hpp>
+#include <webcpp/asio/detail/backend/experimental/channel_error.hpp>
 #include <webcpp/asio/detail/backend/experimental/channel_traits.hpp>
 
 #include <webcpp/asio/detail/backend/detail/push_options.hpp>
@@ -29,46 +25,10 @@
 namespace webcpp { namespace asio_backend {
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_BEGIN
 namespace experimental {
-namespace detail {
 
-template <typename ExecutorOrSignature, typename = void>
-struct concurrent_channel_type
-{
-  template <typename... Signatures>
-  struct inner
-  {
-    typedef basic_concurrent_channel<any_io_executor, channel_traits<>,
-        ExecutorOrSignature, Signatures...> type;
-  };
-};
-
-template <typename ExecutorOrSignature>
-struct concurrent_channel_type<ExecutorOrSignature,
-    enable_if_t<
-      is_executor<ExecutorOrSignature>::value
-        || execution::is_executor<ExecutorOrSignature>::value
-    >>
-{
-  template <typename... Signatures>
-  struct inner
-  {
-    typedef basic_concurrent_channel<ExecutorOrSignature,
-        channel_traits<>, Signatures...> type;
-  };
-};
-
-} // namespace detail
-
-/// Template type alias for common use of channel.
-#if defined(GENERATING_DOCUMENTATION)
 template <typename ExecutorOrSignature, typename... Signatures>
-using concurrent_channel = basic_concurrent_channel<
-    specified_executor_or_any_io_executor, channel_traits<>, signatures...>;
-#else // defined(GENERATING_DOCUMENTATION)
-template <typename ExecutorOrSignature, typename... Signatures>
-using concurrent_channel = typename detail::concurrent_channel_type<
-    ExecutorOrSignature>::template inner<Signatures...>::type;
-#endif // defined(GENERATING_DOCUMENTATION)
+using concurrent_channel =
+  ::webcpp::asio_backend::concurrent_channel<ExecutorOrSignature, Signatures...>;
 
 } // namespace experimental
 WEBCPP_ASIO_BACKEND_INLINE_NAMESPACE_END

@@ -56,7 +56,7 @@ public:
   {
   }
 
-  static status do_perform(reactor_op* base)
+  static WEBCPP_ASIO_BACKEND_ALWAYS_INLINE status do_perform(reactor_op* base)
   {
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);
     reactive_socket_send_op_base* o(
@@ -88,7 +88,7 @@ public:
           bufs_type::first(o->buffers_).size(), o->flags_,
           o->ec_, o->bytes_transferred_) ? done : not_done;
 
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ < bufs_type::first(o->buffers_).size())
             result = done_and_exhausted;
@@ -100,7 +100,7 @@ public:
             bufs.buffers(), bufs.count(), o->flags_,
             o->ec_, o->bytes_transferred_) ? done : not_done;
 
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ < bufs.total_size())
             result = done_and_exhausted;
@@ -159,8 +159,7 @@ public:
   }
 
   static void do_complete(void* owner, operation* base,
-      const boost::system::error_code& /*ec*/,
-      std::size_t /*bytes_transferred*/)
+      int /*error_value*/, std::size_t /*bytes_transferred*/)
   {
     // Take ownership of the handler object.
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);
@@ -297,7 +296,7 @@ public:
   {
   }
 
-  static status do_perform(reactor_op* base)
+  static WEBCPP_ASIO_BACKEND_ALWAYS_INLINE status do_perform(reactor_op* base)
   {
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);
     reactive_socket_send_op_base* o(
@@ -314,7 +313,7 @@ public:
           bufs_type::first(o->buffers_).size(), o->flags_,
           o->ec_, o->bytes_transferred_) ? done : not_done;
 
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ < bufs_type::first(o->buffers_).size())
             result = done_and_exhausted;
@@ -326,7 +325,7 @@ public:
             bufs.buffers(), bufs.count(), o->flags_,
             o->ec_, o->bytes_transferred_) ? done : not_done;
 
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ < bufs.total_size())
             result = done_and_exhausted;
@@ -367,8 +366,7 @@ public:
   }
 
   static void do_complete(void* owner, operation* base,
-      const boost::system::error_code& /*ec*/,
-      std::size_t /*bytes_transferred*/)
+      int /*error_value*/, std::size_t /*bytes_transferred*/)
   {
     // Take ownership of the handler object.
     WEBCPP_ASIO_BACKEND_ASSUME(base != 0);

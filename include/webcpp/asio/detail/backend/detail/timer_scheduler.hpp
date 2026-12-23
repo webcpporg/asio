@@ -25,6 +25,8 @@
 # include <webcpp/asio/detail/backend/detail/win_iocp_io_context.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_IO_URING_AS_DEFAULT)
 # include <webcpp/asio/detail/backend/detail/io_uring_service.hpp>
+#elif defined(WEBCPP_ASIO_BACKEND_ENABLE_SPIN_REACTOR)
+# include <webcpp/asio/detail/backend/detail/spin_reactor.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_EPOLL)
 # include <webcpp/asio/detail/backend/detail/epoll_reactor.hpp>
 #elif defined(WEBCPP_ASIO_BACKEND_HAS_KQUEUE)

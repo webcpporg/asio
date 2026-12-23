@@ -21,6 +21,7 @@
 #if defined(WEBCPP_ASIO_BACKEND_HAS_IOCP) && defined(WEBCPP_ASIO_BACKEND_HAS_FILE)
 
 #include <string>
+#include <webcpp/asio/detail/backend/detail/buffer_sequence_adapter.hpp>
 #include <webcpp/asio/detail/backend/detail/cstdint.hpp>
 #include <webcpp/asio/detail/backend/detail/win_iocp_handle_service.hpp>
 #include <webcpp/asio/detail/backend/error.hpp>
@@ -171,9 +172,10 @@ public:
   size_t write_some(implementation_type& impl,
       const ConstBufferSequence& buffers, boost::system::error_code& ec)
   {
-    uint64_t offset = impl.offset_;
-    impl.offset_ += ::webcpp::asio_backend::buffer_size(buffers);
-    return handle_service_.write_some_at(impl, offset, buffers, ec);
+    size_t n = handle_service_.write_some_at(
+        impl, impl.offset_, buffers, ec);
+    impl.offset_ += n;
+    return n;
   }
 
   // Start an asynchronous write. The data being written must be valid for the
@@ -183,8 +185,11 @@ public:
       const ConstBufferSequence& buffers,
       Handler& handler, const IoExecutor& io_ex)
   {
+    // Only the first non-empty buffer is submitted.
     uint64_t offset = impl.offset_;
-    impl.offset_ += ::webcpp::asio_backend::buffer_size(buffers);
+    impl.offset_ += win_iocp_handle_service::transfer_size(
+        buffer_sequence_adapter<::webcpp::asio_backend::const_buffer,
+          ConstBufferSequence>::first(buffers).size());
     handle_service_.async_write_some_at(impl, offset, buffers, handler, io_ex);
   }
 
@@ -212,9 +217,10 @@ public:
   size_t read_some(implementation_type& impl,
       const MutableBufferSequence& buffers, boost::system::error_code& ec)
   {
-    uint64_t offset = impl.offset_;
-    impl.offset_ += ::webcpp::asio_backend::buffer_size(buffers);
-    return handle_service_.read_some_at(impl, offset, buffers, ec);
+    size_t n = handle_service_.read_some_at(
+        impl, impl.offset_, buffers, ec);
+    impl.offset_ += n;
+    return n;
   }
 
   // Start an asynchronous read. The buffer for the data being read must be
@@ -225,8 +231,11 @@ public:
       const MutableBufferSequence& buffers,
       Handler& handler, const IoExecutor& io_ex)
   {
+    // Only the first non-empty buffer is submitted.
     uint64_t offset = impl.offset_;
-    impl.offset_ += ::webcpp::asio_backend::buffer_size(buffers);
+    impl.offset_ += win_iocp_handle_service::transfer_size(
+        buffer_sequence_adapter<::webcpp::asio_backend::mutable_buffer,
+          MutableBufferSequence>::first(buffers).size());
     handle_service_.async_read_some_at(impl, offset, buffers, handler, io_ex);
   }
 

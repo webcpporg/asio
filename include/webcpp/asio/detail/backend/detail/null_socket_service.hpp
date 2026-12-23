@@ -17,6 +17,7 @@
 #endif // defined(_MSC_VER) && (_MSC_VER >= 1200)
 
 #include <webcpp/asio/detail/backend/detail/config.hpp>
+#include <webcpp/asio/detail/backend/detail/io_control.hpp>
 
 #if defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME)
 
@@ -170,9 +171,16 @@ public:
 
   // Perform an IO control command on the socket.
   template <typename IO_Control_Command>
-  boost::system::error_code io_control(implementation_type&,
-      IO_Control_Command&, boost::system::error_code& ec)
+  boost::system::error_code io_control(implementation_type& impl,
+      IO_Control_Command& command, boost::system::error_code& ec)
   {
+    const char* descriptor_name = 0;
+    if (get_descriptor_name(command, descriptor_name, ec))
+    {
+      // Descriptor name is unused.
+      return ec;
+    }
+
     ec = ::webcpp::asio_backend::error::operation_not_supported;
     return ec;
   }

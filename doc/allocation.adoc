@@ -11,7 +11,7 @@ The application supplies an allocator to the `io_context` through its
 `std::allocator_arg` constructor. Boost.Asio uses it for the context's
 services and their I/O state. On Emscripten the bridge's registration map
 uses the context's allocator too. Native types use unmodified Boost.Asio,
-including its platform-specific allocation limitations. In Boost 1.92 the
+including its platform-specific allocation limitations. In Boost 1.93 the
 Windows IOCP worker and lazy timer thread do not forward the context allocator
 for all of their state. The earlier WebCPP Windows patch is not selected by
 this distribution. Native identity does not establish an all-platform zero
@@ -49,7 +49,7 @@ the explicit error channels of these allocating utility functions:
   constructing their temporary string fails. Their declarations remain `noexcept`.
 
 These are corrections to the shipped Wasm implementation. Native builds retain
-the original Boost 1.92 types and implementation, which can terminate on those
+the original Boost 1.93 types and implementation, which can terminate on those
 allocation failures before the caller receives an error. With compiler exceptions
 disabled, allocation failure remains fatal; selecting an `error_code` overload
 does not make such a build recover from exhausted memory.
@@ -63,7 +63,7 @@ not establish recovery from every allocation failure in Asio or its runtimes.
 The allocator contract does not cover these known allocations outside an
 operation's associated allocator:
 
-* Native Boost 1.92's Windows IOCP worker and timer-thread state, as described
+* Native Boost 1.93's Windows IOCP worker and timer-thread state, as described
   above. A macOS allocation result does not validate the Windows backend.
 * Emscripten's `select` allocates its poll array with `calloc` on each call.
 * Asyncify allocates its unwind data when a call suspends.
@@ -111,7 +111,7 @@ on Emscripten the bridge's two event deliveries. The measurement includes
 object destruction. It requires allocations through the supplied allocator
 and zero calls through the other counted paths, excluding only the named
 runtime operations above, except on native Windows IOCP. There the same operation
-scenario is a negative witness for Boost 1.92's documented thread-state defect:
+scenario is a negative witness for Boost 1.93's documented thread-state defect:
 it requires observable global allocation and prints `UPSTREAM-LIMITATION`, while
 still checking the timer and every posted completion. It does not certify zero
 global allocation or impose an arbitrary allowance. A corrected upstream that

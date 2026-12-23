@@ -306,7 +306,7 @@ roots during builds or runtime, or present a PEM export as Firefox's full policy
 
 The historical correction in `upstream/reference/windows-iocp` forwarded the context
 allocator into IOCP-owned threads. The current native-identity contract does not
-select it: native Boost 1.92 retains this limitation. Keep the original defect
+select it: native Boost 1.93 retains this limitation. Keep the original defect
 and correction provenance distinct from the current support claim. Do not claim
 Windows allocation coverage from macOS tests or disguise the defect with a
 warm-up or an allowance for extra global allocations.

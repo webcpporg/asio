@@ -204,6 +204,8 @@ WEBCPP_ASIO_BACKEND_DECL bool non_blocking_recvfrom1(socket_type s, void* data,
 
 #endif // defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
 
+WEBCPP_ASIO_BACKEND_DECL int recv_out_flags(int msg_flags, int in_flags);
+
 WEBCPP_ASIO_BACKEND_DECL signed_size_type recvmsg(socket_type s, buf* bufs,
     size_t count, int in_flags, int& out_flags,
     boost::system::error_code& ec);
@@ -225,6 +227,29 @@ WEBCPP_ASIO_BACKEND_DECL bool non_blocking_recvmsg(socket_type s,
     boost::system::error_code& ec, size_t& bytes_transferred);
 
 #endif // defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+#if defined(WEBCPP_ASIO_BACKEND_HAS_RECVMMSG_SENDMMSG)
+
+WEBCPP_ASIO_BACKEND_DECL signed_size_type recvmmsg(socket_type s, mmsghdr* bufs,
+    size_t count, int flags, boost::system::error_code& ec);
+
+#endif // defined(WEBCPP_ASIO_BACKEND_HAS_RECVMMSG_SENDMMSG)
+
+#if !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME)
+
+WEBCPP_ASIO_BACKEND_DECL size_t sync_recvmmsg(socket_type s, state_type state,
+    mmsghdr* bufs, size_t count, int flags, bool want_flags,
+    boost::system::error_code& ec);
+
+#if !defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+WEBCPP_ASIO_BACKEND_DECL bool non_blocking_recvmmsg(socket_type s, mmsghdr* bufs,
+    size_t count, int flags, bool want_flags, boost::system::error_code& ec,
+    size_t& messages_transferred);
+
+#endif // !defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+#endif // !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME)
 
 WEBCPP_ASIO_BACKEND_DECL signed_size_type send(socket_type s, const buf* bufs,
     size_t count, int flags, boost::system::error_code& ec);
@@ -284,6 +309,28 @@ WEBCPP_ASIO_BACKEND_DECL bool non_blocking_sendto1(socket_type s, const void* da
     boost::system::error_code& ec, size_t& bytes_transferred);
 
 #endif // !defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+#if defined(WEBCPP_ASIO_BACKEND_HAS_RECVMMSG_SENDMMSG)
+
+WEBCPP_ASIO_BACKEND_DECL signed_size_type sendmmsg(socket_type s, mmsghdr* bufs,
+    size_t count, int flags, boost::system::error_code& ec);
+
+#endif // defined(WEBCPP_ASIO_BACKEND_HAS_RECVMMSG_SENDMMSG)
+
+#if !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME)
+
+WEBCPP_ASIO_BACKEND_DECL size_t sync_sendmmsg(socket_type s, state_type state,
+    mmsghdr* bufs, size_t count, int flags, boost::system::error_code& ec);
+
+#if !defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+WEBCPP_ASIO_BACKEND_DECL bool non_blocking_sendmmsg(socket_type s, mmsghdr* bufs,
+    size_t count, int flags, boost::system::error_code& ec,
+    size_t& messages_transferred);
+
+#endif // !defined(WEBCPP_ASIO_BACKEND_HAS_IOCP)
+
+#endif // !defined(WEBCPP_ASIO_BACKEND_WINDOWS_RUNTIME)
 
 WEBCPP_ASIO_BACKEND_DECL socket_type socket(int af, int type, int protocol,
     boost::system::error_code& ec);

@@ -13,8 +13,8 @@ choosing a profile; it records the restrictions that still differ from native.
 
 === Prerequisites
 
-Use Boost 1.92.0, wasi-sdk 34.0 and Wasmtime 50.0.1 for the configuration verified
-here. The distributed Wasm backend records exact upstream inputs and corrections.
+Use Boost 1.93.0, wasi-sdk 34.0 and Wasmtime 50.0.1 for this build profile.
+The distributed Wasm backend records exact upstream inputs and corrections.
 Updating it requires rerunning the maintainer importer and regression tests;
 an application build uses the sources already shipped in the library.
 WASIp3 and cooperative threads require runtime support; the previously installed

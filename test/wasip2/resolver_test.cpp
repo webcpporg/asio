@@ -82,6 +82,33 @@ void initiation_and_cancellation() {
     BOOST_TEST_EQ(completed, 4);
 }
 
+void concurrent_lookups() {
+    using tcp = webcpp::asio::ip::tcp;
+    webcpp::asio::io_context context;
+    tcp::resolver resolver(context);
+    int http = 0;
+    int https = 0;
+    const auto check = [](int& count, unsigned short port) {
+        return [&count, port](boost::system::error_code ec,
+                              const tcp::resolver::results_type& result) {
+            BOOST_TEST(!ec);
+            BOOST_TEST(!result.empty());
+            for (const auto& entry : result) {
+                BOOST_TEST_EQ(entry.endpoint().port(), port);
+            }
+            ++count;
+        };
+    };
+    resolver.async_resolve("localhost", "80", check(http, 80));
+    resolver.async_resolve("localhost", "443", check(https, 443));
+    BOOST_TEST_EQ(http + https, 0);
+    context.run();  // lint-run: drain both independent lookups on the same resolver
+    BOOST_TEST_EQ(http, 1);
+    BOOST_TEST_EQ(https, 1);
+    context.restart();
+    BOOST_TEST_EQ(context.poll(), 0U);
+}
+
 void cancellation_after_poll() {
     namespace asio = webcpp::asio;
     using tcp = webcpp::asio::ip::tcp;
@@ -178,6 +205,7 @@ void context_shutdown() {
 
 int main() {
     initiation_and_cancellation();
+    concurrent_lookups();
     cancellation_after_poll();
     resources_and_errors();
     context_shutdown();
